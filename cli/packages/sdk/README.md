@@ -37,8 +37,14 @@ key into `dif/config.yaml`, and `dif build` bakes it into
 `dif/generated/events.ts`, so nothing secret is pasted into app code and no env
 var is needed. Get the key from your project's Settings → Keys tab in dif
 analytics; publishable keys are safe to embed in browser bundles (they can only
-write to `/v1/track`, `/v1/exposure` and `/v1/batch`, and are scoped by origin
-allowlist). A key used for page views needs a non-empty origin allowlist.
+write to `/v1/track` and `/v1/exposure`, and are scoped by origin allowlist).
+Page views use the [tracking script](#tracking-script) with a site key
+(`dif_site_…`). Never pass a site key to `dif.init`.
+
+Known limit: today the SDK cannot send page views, `anonymous: true` tracks or
+`identify` traits with a project key. Those go to `/v1/batch`, which accepts
+only site keys. A backend fix is planned. On a marketing site with visitors who
+are not signed in, use the tracking script's `window.dif.track()`.
 Secret keys (`dif_live_…`, `dif_test_…`) are for servers only. They go in
 the `Authorization` header, and `/v1/batch` refuses one in the URL.
 
@@ -345,9 +351,10 @@ const { track } = useDif();
 useEffect(() => track("completed_checkout"), []);
 ```
 
-`useDif()` also returns `page` and `identify`. Pass `pageViews: "auto"` in
-`config` to send a page view on load and on each route change (Next.js App
-Router and React Router both use `history.pushState`).
+`useDif()` also returns `page` and `identify`. Keep `pageViews` off and add
+the [tracking script](#tracking-script) with the site key for page views. With
+a project key, `page` and `identify` traits do not arrive today (see the known
+limit above).
 
 ## Tracking script
 
@@ -357,7 +364,7 @@ For site analytics without a build step, load the tracking script from
 
 ```html
 <script defer src="https://cdn.dif.sh/s/v1.js"
-        data-key="dif_pk_live_…"></script>
+        data-key="dif_site_live_…"></script>
 ```
 
 `v1.js` gets each new stable release of the script, with a one-hour cache. A
@@ -370,7 +377,7 @@ Versioned files never change, so the hash stays valid:
 <script defer src="https://cdn.dif.sh/s/0.9.0.js"
         integrity="sha384-6MrgwPHhCq0eFNXfC1QRFs2HjRSBOKmbgO0OMAcZQF+5VmEioFyomMnN0+X3yYas"
         crossorigin="anonymous"
-        data-key="dif_pk_live_…"></script>
+        data-key="dif_site_live_…"></script>
 ```
 
 To upgrade a pinned script, change the version in `src` and the `integrity`
@@ -392,7 +399,7 @@ Both `fetch` and `navigator.sendBeacon` fall under `connect-src`. If you set
 
 | Attribute | Default | Meaning |
 |---|---|---|
-| `data-key` | required | Publishable key |
+| `data-key` | required | Site key (`dif_site_…`) |
 | `data-host` | `https://ingest.difdb.com` | Collector base URL |
 | `data-auto` | `true` | Send a page view on load and on SPA navigation |
 | `data-spa` | `history` | `history`, `hash` (`#/route` becomes the path) or `off` |
@@ -407,10 +414,11 @@ does not replace a `window.dif` that is already there. A click on an element
 with `data-dif-event="signup"` sends a `signup` track, with the element's
 `data-dif-prop-*` attributes as props. The script sets no cookie and uses no
 storage. Each event is one request; a network error or a 5xx is tried once
-more after 2 seconds. With the script on the page, the SDK's
-`pageViews: "auto"` stays off, so page views are not counted twice.
+more after 2 seconds. Page views come only from the script. If the app also
+uses the SDK, keep the SDK's `pageViews` off and its project key in
+`dif/config.yaml`, so page views are not counted twice.
 
-The publishable key must list your site in its allowed origins, and site
+The site key must list your site in its allowed origins, and site
 analytics must be on for the project: the collector answers 403 otherwise, and
 the script then stops sending for that page load. Do not proxy the collector
 through your own domain. Every visitor would then arrive from your server's IP,
@@ -436,7 +444,7 @@ script file moves; its events still go straight to `https://ingest.difdb.com`.
 
    ```html
    <script defer src="/js/dif-0.9.0.js"
-           data-key="dif_pk_live_…"
+           data-key="dif_site_live_…"
            data-domains="example.com,www.example.com"></script>
    ```
 

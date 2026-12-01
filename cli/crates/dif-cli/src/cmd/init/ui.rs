@@ -388,7 +388,7 @@ pub(super) fn report_next(s: &Summary, next: &[String]) -> io::Result<()> {
     cliclack::note("Next steps", steps.join("\n"))?;
     cliclack::outro(format!(
         "You're all set. Docs: {}",
-        style("https://www.dif.sh/docs/").cyan().underlined()
+        style("https://dif.sh/docs").cyan().underlined()
     ))
 }
 

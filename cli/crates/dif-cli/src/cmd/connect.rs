@@ -189,12 +189,14 @@ pub(crate) fn link_project(
     };
     let detected = detect_github_repo(root);
 
-    // With no org, the server makes a personal org on create.
+    // An older server makes a personal org on create.
+    // A newer one answers no_org.
     let orgless = orgs.is_empty() && args.project.is_none();
     let orgless_projects = if orgless && !args.create {
         let projects = list_projects(&client, None).map_err(fail)?;
         if projects.is_empty() {
-            return Err(no_org(&session.cloud_url));
+            let create_url = format!("{}/orgs/new", session.cloud_url.trim_end_matches('/'));
+            return Err(no_org(&create_url));
         }
         projects
     } else {
@@ -258,6 +260,8 @@ pub(crate) fn link_project(
             let resp = client
                 .post("/v1/cli/projects", &body)
                 .map_err(|e| match e {
+                    _ if e.code() == Some("no_org") => server_no_org(&e, &session.cloud_url),
+                    _ if e.code() == Some("org_required") => org_required(&e),
                     ApiError::Status { status: 404, .. } => Failure::new(
                         "org_not_found",
                         2,
@@ -281,6 +285,11 @@ pub(crate) fn link_project(
     let mut repo = json!({ "status": status, "detected": detected });
     if status != "linked" {
         repo["github_install_url"] = resp["repo"]["github_install_url"].clone();
+        for field in ["error", "message"] {
+            if !resp["repo"][field].is_null() {
+                repo[field] = resp["repo"][field].clone();
+            }
+        }
     }
     Ok(Link {
         dashboard_url: resp["dashboard_url"]
@@ -305,15 +314,41 @@ pub(crate) fn project_label(org: &str, slug: &str) -> String {
     }
 }
 
-fn no_org(cloud_url: &str) -> Failure {
+fn no_org(create_url: &str) -> Failure {
     Failure::new(
         "no_org",
         2,
         format!(
-            "your dif.sh login has no org and no projects; \
-             run dif connect --create to make a personal org and project, \
-             or create or join an org at {cloud_url}"
+            "your dif.sh login has no org; \
+             ask an org owner or admin to invite you, accept the invitation, \
+             or create an org at {create_url}; \
+             then run dif connect --create"
         ),
+    )
+    .with("create_url", json!(create_url))
+}
+
+fn server_no_org(e: &ApiError, cloud_url: &str) -> Failure {
+    let create_url = e
+        .field("create_url")
+        .and_then(Value::as_str)
+        .unwrap_or(cloud_url);
+    let f = no_org(create_url);
+    match e.field("invitations") {
+        Some(inv) => f.with("invitations", inv.clone()),
+        None => f,
+    }
+}
+
+fn org_required(e: &ApiError) -> Failure {
+    let f = Failure::new(
+        "org_required",
+        2,
+        "this login is in more than one org; pass --org <slug> with --create",
+    );
+    f.with(
+        "orgs",
+        e.field("orgs").cloned().unwrap_or_else(|| json!([])),
     )
 }
 
@@ -426,6 +461,8 @@ fn report_success(switched_from_custom: bool, link: Option<&Link>, json: bool) {
         println!("  {verb} project {} ({})", l.slug, l.dashboard_url);
         if let Some(url) = l.repo["github_install_url"].as_str() {
             println!("  Install the GitHub App to sync specs: {url}");
+        } else if let Some(msg) = l.repo["message"].as_str() {
+            println!("  {msg}");
         }
     }
     if switched_from_custom {
@@ -507,6 +544,9 @@ mod tests {
         let f = link_project(tmp.path(), &args(), &env, false, "shop").unwrap_err();
         assert_eq!((f.code, f.exit), ("no_org", 2));
         assert!(f.message.contains("no org"), "{}", f.message);
+        let create_url = format!("{}/orgs/new", server.url);
+        assert_eq!(f.to_json()["create_url"], create_url.as_str());
+        assert!(f.message.contains(&create_url), "{}", f.message);
     }
 
     #[test]
@@ -577,6 +617,60 @@ mod tests {
         let create = requests.iter().find(|r| r.method == "POST").unwrap();
         let body: Value = serde_json::from_str(&create.body).unwrap();
         assert!(body.get("org").is_none(), "{body}");
+    }
+
+    #[test]
+    fn create_refused_with_no_org_says_how_to_join_or_create() {
+        let server = FakeServer::start(|req| match (req.method.as_str(), req.path.as_str()) {
+            (_, "/v1/cli/whoami") => (200, r#"{"orgs":[]}"#.into()),
+            ("POST", "/v1/cli/projects") => (
+                409,
+                r#"{"error":"no_org","create_url":"https://c.test/orgs/new",
+                    "invitations":[{"org":{"slug":"niftic","name":"Niftic"},"role":"admin"}]}"#
+                    .into(),
+            ),
+            _ => (404, r#"{"error":"not_found"}"#.into()),
+        });
+        let tmp = tempfile::tempdir().unwrap();
+        let env = env_with_token(Some(&server.url));
+        let a = Args {
+            create: true,
+            ..args()
+        };
+        let f = link_project(tmp.path(), &a, &env, false, "shop").unwrap_err();
+        assert_eq!((f.code, f.exit), ("no_org", 2));
+        assert!(f.message.contains("invite"), "{}", f.message);
+        assert!(
+            f.message.contains("https://c.test/orgs/new"),
+            "{}",
+            f.message
+        );
+        let v = f.to_json();
+        assert_eq!(v["create_url"], "https://c.test/orgs/new");
+        assert_eq!(v["invitations"][0]["org"]["slug"], "niftic");
+    }
+
+    #[test]
+    fn create_refused_for_many_orgs_is_org_required() {
+        let server = FakeServer::start(|req| match (req.method.as_str(), req.path.as_str()) {
+            (_, "/v1/cli/whoami") => (200, r#"{"orgs":[]}"#.into()),
+            ("POST", "/v1/cli/projects") => (
+                400,
+                r#"{"error":"org_required","message":"Name the org.",
+                    "orgs":[{"slug":"a","name":"A","role":"owner"}]}"#
+                    .into(),
+            ),
+            _ => (404, r#"{"error":"not_found"}"#.into()),
+        });
+        let tmp = tempfile::tempdir().unwrap();
+        let env = env_with_token(Some(&server.url));
+        let a = Args {
+            create: true,
+            ..args()
+        };
+        let f = link_project(tmp.path(), &a, &env, false, "shop").unwrap_err();
+        assert_eq!((f.code, f.exit), ("org_required", 2));
+        assert_eq!(f.to_json()["orgs"][0]["slug"], "a");
     }
 
     #[test]
@@ -844,6 +938,43 @@ mod tests {
 
         let link = link_project(tmp.path(), &a, &env, false, "shop").unwrap();
         assert_eq!(link.repo, json!({ "status": "linked", "detected": null }));
+    }
+
+    #[test]
+    fn a_member_gets_the_repo_error_and_message() {
+        let server = FakeServer::start(|req| match req.path.as_str() {
+            "/v1/cli/whoami" => (200, r#"{"orgs":[{"slug":"acme","name":"Acme"}]}"#.into()),
+            "/v1/cli/projects?org=acme" => (
+                200,
+                r#"{"projects":[{"slug":"acme-shop","org":"acme","repo":null}]}"#.into(),
+            ),
+            _ => (
+                200,
+                format!(
+                    r#"{{"project_key":"{KEY}","repo":{{"status":"unlinked","github_install_url":null,
+                    "error":"install_forbidden","message":"Ask an org owner or admin."}}}}"#
+                ),
+            ),
+        });
+        let tmp = tempfile::tempdir().unwrap();
+        let env = env_with_token(Some(&server.url));
+        let a = Args {
+            project: Some("acme-shop".into()),
+            ..args()
+        };
+
+        let link = link_project(tmp.path(), &a, &env, false, "shop").unwrap();
+        let v = success_json("dif/config.yaml", false, Some(&link));
+        assert_eq!(
+            v["repo"],
+            json!({
+                "status": "unlinked",
+                "detected": null,
+                "github_install_url": null,
+                "error": "install_forbidden",
+                "message": "Ask an org owner or admin.",
+            })
+        );
     }
 
     #[test]

@@ -53,6 +53,7 @@ dif auth login --resume --json
 - `access_denied`: the person clicked Deny. Stop and tell them.
 - `expired_token`: the code expired. Stop and tell them. Start again at Step 2 only if they ask.
 - `no_pending_login`: there is no login to resume. Go to Step 2.
+- `service_unavailable` or `cloud_error`: the login service failed, not the person. Wait `retry_after` seconds (or one minute) and run the same command once more. If it fails again, start a new login at Step 2 once. If that fails too, stop. Tell the person the login is down, show `message` and point them to https://dif.sh/docs. Do not retry in a loop.
 
 The command waits up to 600 seconds. If your shell stops long commands, add `--timeout 60` and repeat on `authorization_pending`.
 
@@ -67,11 +68,13 @@ On `ok: true`, go to Step 5. On `needs_selection`, the response lists `orgs` and
 - **An existing project.** Run `dif connect --project <slug> --json`.
 - **A new project.** Run `dif connect --create --json`. Add `--name <name>` for a name other than the folder name.
 
-Add `--org <slug>` when `orgs` has more than one entry. When `orgs` is empty, `--create` makes a personal org. A project whose `repo` is this repo is usually the right one, but the person decides. Do not pick for them.
+Add `--org <slug>` only when `orgs` has more than one entry. When `orgs` is empty, `--create` can fail with `no_org`. See the Errors table. A project whose `repo` is this repo is usually the right one, but the person decides. Do not pick for them.
 
 ## Step 5. Link the GitHub repo
 
 If `repo.status` is `"unlinked"`, show `repo.github_install_url` to the person. Tell them that dif analytics syncs the experiment files from the repo after they install the GitHub App. Events work before the install.
+
+Only org owners and admins can install the GitHub App for the org. A member gets `repo.github_install_url: null` and `repo.error: "install_forbidden"`, with `repo.message`. Show `repo.message`. Tell the member to ask an org owner or admin to connect GitHub from the project's Settings in dif analytics. Do not send them a link to install the app.
 
 If `repo.status` is `"linked"`, there is nothing to do. Show `dashboard_url` in both cases.
 
@@ -91,12 +94,14 @@ To send page views and product events, use the dif-setup-analytics skill next.
 |---|---|
 | `not_logged_in` | Go to Step 2. |
 | `token_invalid` | The login expired or was revoked. If Step 1 showed `"source": "env"`, the `dif_cli_` token in `DIF_TOKEN` is no longer valid. Ask the person to replace or unset it, and stop. Otherwise go to Step 2. |
-| `forbidden` | This login cannot do that, for example create a project in that org. Tell the person. They can pick an existing project, or ask an org owner. |
+| `forbidden` | This login cannot do that, for example create a project in that org. Tell the person and show `message`. They can pick an existing project, or ask an org owner or admin. |
 | `org_not_found`, `project_not_found` | The slug is wrong. Run `dif connect --json` with no flags to get the lists again. |
-| `no_org` | This login has no org and no projects. Offer `dif connect --create`: the server then makes a personal org and the project. Or ask for a `dif_pk_…` key and run `dif connect --key <key>`. |
+| `no_org` | This login has no org, so it cannot create a project. Do not retry. Show the person `invitations`, if any, and ask them to pick one: **join** an org (an org owner or admin invites them, and they accept the invitation in dif analytics), or **create** an org at `create_url`. Then run `dif auth login` again if they changed accounts, and run `dif connect --create --json`. Or ask for a `dif_pk_…` key and run `dif connect --key <key>`. |
+| `org_required` | This login can create projects in more than one org. Show `orgs` and ask the person to pick one. Run `dif connect --create --org <slug> --json`. |
 | `no_workspace` | There is no `dif/` folder here. Run `dif init` first. |
 | `bad_request`, `usage` (exit 2) | dif analytics or the CLI refused a value, such as a slug that is not letters, digits and `-`. Read `message`, fix the value and run again once. |
 | `rate_limited` | Wait `retry_after` seconds, then try once more. |
+| `service_unavailable` | dif analytics is down for a moment. Wait `retry_after` seconds (or one minute), then try once more. If it fails again, tell the person and stop. |
 | `cloud_unreachable`, `cloud_error` | Tell the person and show `message`. Do not retry in a loop. |
 
 ## Rules

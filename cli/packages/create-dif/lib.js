@@ -50,3 +50,47 @@ export function nearestFiles(cwd) {
     if (files.includes(".git") || dirname(dir) === dir) return [];
   }
 }
+
+export const DOCS_URL = "https://dif.sh/docs";
+
+export function splitAgentFlag(argv) {
+  const rest = argv.filter((a) => a !== "--agent");
+  return { agent: rest.length !== argv.length, rest };
+}
+
+// The caller's own choice wins over the agent defaults.
+export function agentInitArgs(rest) {
+  const has = (flag) => rest.some((a) => a === flag || a.startsWith(`${flag}=`));
+  const json = has("--json") ? [] : ["--json"];
+  const agents = has("--agents") || has("--no-agent-files") ? [] : ["--agents", "claude"];
+  return ["init", ...json, ...agents, ...rest];
+}
+
+export function agentReport({ pm, exit, init = null, failed }) {
+  const dif = (args) => execDifArgs(pm, args).join(" ");
+  const steps = [
+    ["login", ["auth", "login"], "dif-connect-cloud", "Sign the CLI in. The person approves in the browser."],
+    [
+      "connect",
+      ["connect", "--create", "--json"],
+      "dif-connect-cloud",
+      "Create the project in the person's dif org. On no_org or org_required, follow the skill.",
+    ],
+    [
+      "site",
+      ["site", "setup"],
+      "dif-setup-analytics",
+      "Turn on page views and get the dif_site_ key for the script tag.",
+    ],
+  ];
+  return {
+    ok: !failed,
+    ...(failed && { failed, exit }),
+    init,
+    docs_url: DOCS_URL,
+    note: "Add --json to each command. Follow the named skill in .claude/skills/.",
+    next_steps: failed
+      ? []
+      : steps.map(([id, args, skill, why]) => ({ id, command: dif(args), skill, why })),
+  };
+}

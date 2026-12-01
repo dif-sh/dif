@@ -3,7 +3,16 @@ import assert from "node:assert/strict";
 import { mkdtempSync, mkdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { addDevArgs, cliInstallScript, detectPackageManager, execDifArgs, nearestFiles } from "./lib.js";
+import {
+  addDevArgs,
+  agentInitArgs,
+  agentReport,
+  cliInstallScript,
+  detectPackageManager,
+  execDifArgs,
+  nearestFiles,
+  splitAgentFlag,
+} from "./lib.js";
 
 test("lockfile picks the manager", () => {
   assert.equal(detectPackageManager({ files: ["pnpm-lock.yaml"] }), "pnpm");
@@ -72,4 +81,58 @@ test("nearestFiles stops at the repo root", () => {
   const repo = join(outer, "repo");
   mkdirSync(join(repo, ".git"), { recursive: true });
   assert.equal(detectPackageManager({ files: nearestFiles(repo) }), "npm");
+});
+
+test("splitAgentFlag removes --agent", () => {
+  assert.deepEqual(splitAgentFlag(["--agent", "--framework", "react"]), {
+    agent: true,
+    rest: ["--framework", "react"],
+  });
+  assert.deepEqual(splitAgentFlag(["--yes"]), { agent: false, rest: ["--yes"] });
+});
+
+test("splitAgentFlag keeps --agents", () => {
+  assert.deepEqual(splitAgentFlag(["--agents", "none"]), { agent: false, rest: ["--agents", "none"] });
+});
+
+test("agentInitArgs adds json and claude agents", () => {
+  assert.deepEqual(agentInitArgs([]), ["init", "--json", "--agents", "claude"]);
+  assert.deepEqual(agentInitArgs(["--framework", "react"]), [
+    "init",
+    "--json",
+    "--agents",
+    "claude",
+    "--framework",
+    "react",
+  ]);
+});
+
+test("agentInitArgs keeps the caller's agents and json", () => {
+  assert.deepEqual(agentInitArgs(["--agents", "general"]), ["init", "--json", "--agents", "general"]);
+  assert.deepEqual(agentInitArgs(["--agents=cursor"]), ["init", "--json", "--agents=cursor"]);
+  assert.deepEqual(agentInitArgs(["--no-agent-files"]), ["init", "--json", "--no-agent-files"]);
+  assert.deepEqual(agentInitArgs(["--json"]), ["init", "--agents", "claude", "--json"]);
+});
+
+test("agentReport lists next steps with the manager's exec", () => {
+  const report = agentReport({ pm: "pnpm", exit: 0, init: { ok: true } });
+  assert.equal(report.ok, true);
+  assert.deepEqual(report.init, { ok: true });
+  assert.equal(report.docs_url, "https://dif.sh/docs");
+  assert.deepEqual(
+    report.next_steps.map((s) => s.command),
+    [
+      "pnpm exec dif auth login",
+      "pnpm exec dif connect --create --json",
+      "pnpm exec dif site setup",
+    ],
+  );
+});
+
+test("agentReport on a failed step has no next steps", () => {
+  const report = agentReport({ pm: "npm", exit: 2, failed: "init", init: { ok: false, error: "usage" } });
+  assert.equal(report.ok, false);
+  assert.equal(report.failed, "init");
+  assert.equal(report.exit, 2);
+  assert.deepEqual(report.next_steps, []);
 });

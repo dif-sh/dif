@@ -26,6 +26,8 @@ pub enum ApiError {
         retry_after: Option<u64>,
         /// The server's `hint` string, if it sent one.
         hint: Option<String>,
+        /// The whole JSON body, empty if it was not an object.
+        body: Map<String, Value>,
     },
     /// A 2xx answer whose body is not a JSON object.
     BadBody,
@@ -36,6 +38,14 @@ impl ApiError {
     pub fn code(&self) -> Option<&str> {
         match self {
             ApiError::Status { code, .. } => code.as_deref(),
+            _ => None,
+        }
+    }
+
+    /// A field of the error body, if the server sent it.
+    pub fn field(&self, key: &str) -> Option<&Value> {
+        match self {
+            ApiError::Status { body, .. } => body.get(key),
             _ => None,
         }
     }
@@ -58,7 +68,19 @@ impl ApiError {
                 code,
                 retry_after,
                 hint,
+                body,
             } => {
+                if code.as_deref() == Some("service_unavailable") {
+                    let mut f = Failure::new(
+                        "service_unavailable",
+                        1,
+                        "dif analytics is down for a moment; try again in a few minutes",
+                    );
+                    if let Some(secs) = retry_after {
+                        f = f.with("retry_after", json!(secs));
+                    }
+                    return f;
+                }
                 let mapped = site_route_failure(status, code.as_deref());
                 if let Some(f) = mapped {
                     return match hint {
@@ -72,7 +94,13 @@ impl ApiError {
                         2,
                         "the token was rejected; run dif auth login",
                     ),
-                    403 => Failure::new("forbidden", 1, "the token lacks the role or scope"),
+                    403 => Failure::new(
+                        "forbidden",
+                        1,
+                        body.get("message")
+                            .and_then(Value::as_str)
+                            .unwrap_or("the token lacks the role or scope"),
+                    ),
                     429 => {
                         let mut f =
                             Failure::new("rate_limited", 1, "too many requests; retry later");
@@ -205,12 +233,17 @@ fn read(result: Result<ureq::http::Response<ureq::Body>, ureq::Error>) -> Result
     if (200..300).contains(&status) {
         return body.ok_or(ApiError::BadBody);
     }
-    let field = |k: &str| body.as_ref().and_then(|b| b.get(k).cloned());
+    let body = match body {
+        Some(Value::Object(map)) => map,
+        _ => Map::new(),
+    };
+    let text_field = |k: &str| body.get(k).and_then(Value::as_str).map(String::from);
     Err(ApiError::Status {
         status,
-        code: field("error").and_then(|v| v.as_str().map(String::from)),
-        retry_after: retry_after.or_else(|| field("retry_after").and_then(|v| v.as_u64())),
-        hint: field("hint").and_then(|v| v.as_str().map(String::from)),
+        code: text_field("error"),
+        retry_after: retry_after.or_else(|| body.get("retry_after").and_then(Value::as_u64)),
+        hint: text_field("hint"),
+        body,
     })
 }
 
@@ -287,6 +320,7 @@ mod tests {
             code: None,
             retry_after: None,
             hint: None,
+            body: Map::new(),
         }
     }
 
@@ -369,6 +403,7 @@ mod tests {
             code: Some("missing_scope".into()),
             retry_after: None,
             hint: None,
+            body: Map::new(),
         };
         let f = rejected(&env, &session, e);
         assert_eq!(f.code, "missing_scope");
@@ -379,6 +414,18 @@ mod tests {
     fn other_403_is_still_forbidden() {
         let f = server_error(403, r#"{"error":"nope"}"#);
         assert_eq!((f.code, f.exit), ("forbidden", 1));
+    }
+
+    #[test]
+    fn forbidden_keeps_the_server_message() {
+        let f = server_error(
+            403,
+            r#"{"error":"forbidden","message":"Ask an org admin."}"#,
+        );
+        assert_eq!(
+            (f.code, f.message.as_str()),
+            ("forbidden", "Ask an org admin.")
+        );
     }
 
     #[test]
@@ -408,6 +455,14 @@ mod tests {
     fn unauthenticated_401_is_token_invalid() {
         let f = server_error(401, r#"{"error":"unauthenticated"}"#);
         assert_eq!((f.code, f.exit), ("token_invalid", 2));
+    }
+
+    #[test]
+    fn service_unavailable_is_its_own_code() {
+        let f = server_error(503, r#"{"error":"service_unavailable","retry_after":30}"#);
+        assert_eq!((f.code, f.exit), ("service_unavailable", 1));
+        assert!(f.message.contains("try again"), "{}", f.message);
+        assert_eq!(f.to_json()["retry_after"], 30);
     }
 
     #[test]

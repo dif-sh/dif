@@ -7,7 +7,7 @@ description: Set up dif analytics in an app and prove events arrive. Installs th
 
 Use this skill to make a project send the right events to dif analytics, and to prove that they arrive. At the end:
 
-- The app sends page views in exactly one way: the script tag. An app that uses `@dif.sh/sdk` keeps it for flags, tracks and exposures.
+- The app sends page views with the script tag and the site key. An app that uses `@dif.sh/sdk` keeps it for flags, tracks and exposures, with the project key and `pageViews` off.
 - `dif/config.yaml` still has the same key as before.
 - `dif/tracking-plan.yaml` lists the events the app sends.
 - Every metric in a draft or active experiment has a `dif.track()` call with the exact same name.
@@ -23,7 +23,7 @@ Add `--json` to every `dif site`, `dif events` and `dif auth` command. Branch on
 2. Look at the `events:` block.
    - `mode: custom`: events go to the person's own handlers, not to dif analytics. Ask which they want. To switch, use the `dif-connect-cloud` skill, then come back here. To stay custom, do only Steps 4, 5 and 8, and skip item 3 below.
    - `mode: cloud` with no `key`: use the `dif-connect-cloud` skill first, then come back.
-3. Run `dif auth status --json`. If `logged_in` is false, use Steps 1 to 3 of the `dif-connect-cloud` skill, then come back here.
+3. Run `dif auth status --json`. If `logged_in` is false, use Steps 1 to 3 of the `dif-connect-cloud` skill, then come back here. If the login fails, see "When login fails" in Step 2.
 
 **Analytics-only path (no `dif/config.yaml`).** `dif site setup` and `dif site check` work without a workspace, but they need `--project <slug>`. `dif events` and `dif validate` need a workspace, so skip them.
 
@@ -53,7 +53,7 @@ Find these before you change anything:
    dif site setup --env test --origin http://localhost:5173 --json
    ```
    Use the dev server's real port. `--env test` takes only local origins.
-3. Use the key. The result has `key`, the full site key for that env. It goes only in the script tag's `data-key`. It is not the key in `dif/config.yaml` (`events.key`), and that is expected. The site key accepts only the origins on its list. The SDK sends tracks and exposures with the config key, so never change `dif/config.yaml`.
+3. Use the key. The result has `key`, the full site key for that env. Site keys start `dif_site_live_` or `dif_site_test_`. The key in `dif/config.yaml` is a project key and starts `dif_pk_`. An older site key can start `dif_pk_`; use the `key` that the command gives. It goes only in the script tag's `data-key`. It is not the key in `dif/config.yaml` (`events.key`), and that is expected. The site key accepts only the origins on its list. The SDK sends tracks and exposures with the config key, so never change `dif/config.yaml`.
    - `--env live`: `key` is public. Put it in `data-key`, and commit it.
    - `--env test`: put `key` in a file only your dev server reads, for example `.env.development.local` for Vite or Next.js. A production build never reads that file. First run `git check-ignore <file>`. If it prints nothing, add the file to `.gitignore` and tell the person. Use the key for `data-key` locally. Never commit it.
    - Only when `key` is `null`: ask the person to copy the key for that env from Settings → Site in dif analytics. Use the key they give you the same way.
@@ -69,22 +69,37 @@ Find these before you change anything:
    - `site_analytics_unavailable`: site analytics is not on for this project yet. Skip Step 3 and the site part of Step 7. Product events still work.
    - `rate_limited`: wait `retry_after` seconds, then run the same command once more. If it fails again, tell the person.
    - `cloud_unreachable`: dif analytics cannot be reached. Check the network. Say the command could not run; never report zero.
+   - `service_unavailable` or `cloud_error`: dif analytics is down for a moment. Wait `retry_after` seconds (or one minute), then run the same command once more. If it fails again, use "When login fails" below.
    - `dif site` is unknown: tell the person to open Settings → Site in dif analytics, turn it on and paste the origin list. Wait until they say it is done.
+
+**When login fails.** On `service_unavailable` during login, run `dif auth login --resume` once more. If that fails, start a new `dif auth login` once. If that fails too, or a fallback above sends you here, do not retry in a loop. Use the dashboard:
+
+1. Tell the person the CLI could not sign in, and show `message`.
+2. Ask them to open Settings → Site in dif analytics, turn it on and add the origin list from item 1.
+3. Ask them to press the copy button for each env and paste both keys to you. The page masks keys; only the copy button gives the full key.
+4. Use the keys as in item 3, then go on to Step 3. In Step 7, ask the person to press "Check live install" in place of `dif site check`.
 
 Never pass `--replace` unless the person asks to remove origins. Never pass `--rate-limit` unless the person asks.
 
 ## Step 3. Install page views
 
-Every app gets page views from the script tag in `<head>`. Follow `references/install-paths.md`.
+Page views use the script tag in `<head>` with the site key. Follow `references/install-paths.md`.
 
-If the app uses `@dif.sh/sdk`, keep it for flags, tracks and exposures. Add the script tag, and leave the SDK's `pageViews` off. If the code has `pageViews: "auto"`, remove it. Page views from both would count twice.
+The SDK uses the project key (`dif_pk_…`) from `dif/config.yaml`, with `pageViews` off. Today the SDK cannot send page views, tracks with `anonymous: true` or `identify` traits with a project key. Those go to `/v1/batch`, and `/v1/batch` accepts only site keys. This is a known limit, and a backend fix is planned. Until the fix lands, page views and anonymous events use the script tag.
 
-Then:
+- No SDK: add the script tag.
+- The SDK with no `pageViews`: add the script tag. Keep the SDK for flags, tracks and exposures, and do not add `pageViews`.
+- The SDK with `pageViews: "auto"` already: those page views do not arrive today. Remove `pageViews` from the init and add the script tag. Do not change the key in the init.
+- The person asks for SDK page views: tell them about the limit above, and add the script tag.
+
+Settings → Site in dif analytics also shows an npm snippet. Do not use it for page views. Never put a site key (`dif_site_…`) in `dif.init`, `<DifProvider config>` or `initDif`: tracks and exposures would get 403 `site_key_not_allowed`. Site keys are only for the script tag.
+
+Then, for the script tag:
 
 - Set `data-domains` to the production hostnames, so preview deploys send nothing.
 - Use `data-spa="hash"` only for a hash router.
-- Signed-in users: when the server knows the user, render `data-user-id` on the server. Use this when you can: the script sends the first page view as it starts, and only `data-user-id` is there in time. Otherwise, call `window.dif?.identify(id)` from code that runs after the script loads, such as a `load` listener or the app's sign-in callback. Never call it from inline code in `<head>`: `window.dif` does not exist yet, and the script keeps no queue of early calls. The id is not stored, so call it on every page load. At sign-out, call `window.dif?.identify(null)` the same way. Do not use `dif.identify` from `@dif.sh/sdk` for page views: the script does not see it, and it sends traits with the config key.
-- Keys: the live `key` (`dif_pk_live_…`) in production and the test `key` (`dif_pk_test_…`) locally. Use the `key` from Step 2, item 3. The live key may be committed. Keep the test key out of committed files. Use the framework's env files to pick the key: for example `VITE_DIF_SITE_KEY` (or `NEXT_PUBLIC_DIF_SITE_KEY`) in a committed `.env.production` and in `.env.development.local`.
+- Signed-in users: when the server knows the user, render `data-user-id` on the server. Use this when you can: the script sends the first page view as it starts, and only `data-user-id` is there in time. Otherwise, call `window.dif?.identify(id)` from code that runs after the script loads, such as a `load` listener or the app's sign-in callback. Never call it from inline code in `<head>`: `window.dif` does not exist yet, and the script keeps no queue of early calls. The id is not stored, so call it on every page load. At sign-out, call `window.dif?.identify(null)` the same way. Do not use `dif.identify` from `@dif.sh/sdk` for page views: the script does not see it, and its traits do not arrive with the project key today.
+- Keys: the live `key` (`dif_site_live_…`) in production and the test `key` (`dif_site_test_…`) locally. Use the `key` from Step 2, item 3. The live key may be committed. Keep the test key out of committed files. Use the framework's env files to pick the key: for example `VITE_DIF_SITE_KEY` (or `NEXT_PUBLIC_DIF_SITE_KEY`) in a committed `.env.production` and in `.env.development.local`.
 - Consent: if there is a CMP, add `data-consent="required"` to the script tag. Right after the page loads, call `window.dif.consent()` with the CMP's current state, `true` or `false`. Also call it from the CMP's change callback. If the app uses the SDK, also add `consent: "required"` to `dif.init` and call the SDK's `dif.consent()` the same way. If there is no CMP, do not add consent. Say so in Step 8.
 - CSP: if a policy exists, add `https://cdn.dif.sh` to `script-src` and `https://ingest.difdb.com` to `connect-src`. If the app sends product tracks with a user id, also add the `events.url` origin from `dif/config.yaml` to `connect-src`. With no `events.url`, it is `https://cloud.dif.sh`. If there is no policy, change nothing.
 - SRI: only if the person asks to pin the version, or the repo already pins other third-party scripts.
@@ -125,7 +140,7 @@ Then run `dif validate`. `W006` means an experiment metric is missing from the p
   <a href="/signup" data-dif-event="signup_cta_clicked" data-dif-prop-plan="pro">Start free</a>
   ```
 - Without the SDK, the call in JavaScript is `window.dif.track(name, { plan: "pro" })`. The props are the second argument. This path has no `value` or `currency`.
-- With the SDK, call `dif.track(name, { props: { plan: "pro" }, value, currency })`. A track with no user id is dropped unless the init has `anonymous: true`. For events from visitors who are not signed in, set `dif.init({ anonymous: true })`.
+- With the SDK, call `dif.track(name, { props: { plan: "pro" }, value, currency })`. A track with no user id is dropped. Do not set `anonymous: true` in the init: with the project key, those tracks do not arrive today (see Step 3). For events from visitors who are not signed in, use `window.dif.track()` from the script tag.
 - Product events: call `dif.track()` where the action succeeds, after the server confirms it, not when the button is pressed. For a server-side success, use `DifServer` from `@dif.sh/sdk/server`.
 - Money (SDK only): pass `value` and `currency`, never a prop.
 - One call per event. Do not add a wrapper module. If the repo already has an analytics wrapper, add the call there.

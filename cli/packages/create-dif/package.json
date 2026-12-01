@@ -26,7 +26,7 @@
     "url": "git+https://github.com/dif-sh/dif.git",
     "directory": "cli/packages/create-dif"
   },
-  "homepage": "https://www.dif.sh/docs/",
+  "homepage": "https://dif.sh/docs",
   "keywords": [
     "dif.sh",
     "create",
