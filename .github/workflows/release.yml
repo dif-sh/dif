@@ -324,10 +324,15 @@ jobs:
           version=${GITHUB_REF_NAME#v}
           echo "VERSION=$version" >> "$GITHUB_ENV"
           # The registry can lag behind the publish.
-          for i in 1 2 3 4 5 6; do
-            npm pack "@dif.sh/sdk@$version" --silent && break
+          # v0.12.0 needed more than one minute.
+          for i in $(seq 1 30); do
+            npm pack "@dif.sh/sdk@$version" --prefer-online --loglevel warn && break
             sleep 10
           done
+          if [ ! -f "dif.sh-sdk-$version.tgz" ]; then
+            echo "::error::@dif.sh/sdk@$version not on npm after 5 minutes"
+            exit 1
+          fi
           tar xzf "dif.sh-sdk-$version.tgz"
           test -s package/dist/script.js
           sri="sha384-$(openssl dgst -sha384 -binary package/dist/script.js | openssl base64 -A)"
