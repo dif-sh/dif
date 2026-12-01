@@ -47,7 +47,7 @@ Keep the SDK for flags, tracks and exposures. Add the script tag above for page 
 
 ## SDK page views
 
-SDK `pageViews: "auto"` is only for an app that already has `@dif.sh/sdk` installed. Settings → Site shows it as an npm snippet. Use it when the init already has `pageViews: "auto"`, or when the person asks for it. Then the page has no script tag, and the SDK sends page views with the site key. Never use both paths on one page.
+SDK `pageViews: "auto"` is only for an app that already has `@dif.sh/sdk` installed. Settings → Site shows it as an npm snippet. Use it when the init already has `pageViews: "auto"`, or when the person asks for it. Then the page has no script tag, and the SDK sends page views with the project key (`dif_pk_…`) from `dif/config.yaml`. Never put a site key (`dif_site_…`) in the SDK init. Site keys are only for the script tag. Never use both paths on one page.
 
 ## Server
 

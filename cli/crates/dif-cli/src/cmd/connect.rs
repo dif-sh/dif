@@ -195,7 +195,8 @@ pub(crate) fn link_project(
     let orgless_projects = if orgless && !args.create {
         let projects = list_projects(&client, None).map_err(fail)?;
         if projects.is_empty() {
-            return Err(no_org(&session.cloud_url));
+            let create_url = format!("{}/orgs/new", session.cloud_url.trim_end_matches('/'));
+            return Err(no_org(&create_url));
         }
         projects
     } else {
@@ -319,6 +320,7 @@ fn no_org(create_url: &str) -> Failure {
              then run dif connect --create"
         ),
     )
+    .with("create_url", json!(create_url))
 }
 
 fn server_no_org(e: &ApiError, cloud_url: &str) -> Failure {
@@ -326,7 +328,7 @@ fn server_no_org(e: &ApiError, cloud_url: &str) -> Failure {
         .field("create_url")
         .and_then(Value::as_str)
         .unwrap_or(cloud_url);
-    let f = no_org(create_url).with("create_url", json!(create_url));
+    let f = no_org(create_url);
     match e.field("invitations") {
         Some(inv) => f.with("invitations", inv.clone()),
         None => f,
@@ -535,6 +537,9 @@ mod tests {
         let f = link_project(tmp.path(), &args(), &env, false, "shop").unwrap_err();
         assert_eq!((f.code, f.exit), ("no_org", 2));
         assert!(f.message.contains("no org"), "{}", f.message);
+        let create_url = format!("{}/orgs/new", server.url);
+        assert_eq!(f.to_json()["create_url"], create_url.as_str());
+        assert!(f.message.contains(&create_url), "{}", f.message);
     }
 
     #[test]

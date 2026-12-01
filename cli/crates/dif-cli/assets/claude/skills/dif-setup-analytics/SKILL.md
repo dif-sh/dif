@@ -89,10 +89,12 @@ SDK `pageViews: "auto"` is only for an app that already has `@dif.sh/sdk` instal
 
 - No SDK: add the script tag.
 - The SDK with no `pageViews`: add the script tag. Keep the SDK for flags, tracks and exposures, and do not add `pageViews`.
-- The SDK with `pageViews: "auto"` already: keep it and add no script tag. Do not remove it. Put the site key from Step 2 in the init as the npm snippet shows.
+- The SDK with `pageViews: "auto"` already: keep it and add no script tag. Do not remove it. Do not change the key in its init.
 - The SDK, and the person asks for SDK page views: use the npm snippet, and add no script tag.
 
-Then, for the script tag (on the SDK path, the Keys item also applies):
+The SDK always uses the project key (`dif_pk_…`) from `dif/config.yaml`, for page views too. Never put a site key (`dif_site_…`) in `dif.init`, `<DifProvider config>` or `initDif`: tracks and exposures would get 403 `site_key_not_allowed`. Site keys are only for the script tag.
+
+Then, for the script tag:
 
 - Set `data-domains` to the production hostnames, so preview deploys send nothing.
 - Use `data-spa="hash"` only for a hash router.

@@ -74,6 +74,8 @@ Add `--org <slug>` only when `orgs` has more than one entry. When `orgs` is empt
 
 If `repo.status` is `"unlinked"`, show `repo.github_install_url` to the person. Tell them that dif analytics syncs the experiment files from the repo after they install the GitHub App. Events work before the install.
 
+Only org owners and admins can install the GitHub App for the org. If the person is a member, they ask an owner or admin to open `repo.github_install_url`.
+
 If `repo.status` is `"linked"`, there is nothing to do. Show `dashboard_url` in both cases.
 
 ## Step 6. Build
