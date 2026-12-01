@@ -22,10 +22,12 @@ This package sets a first-party cookie, `dif_uid` (a random id, one year, not
 `httpOnly`). It is the id that experiment bucketing uses, so the server and the
 client assign the same variant. `difLoad()` sets it on the server. `initDif()`
 turns on the core SDK's `anonymousUserId`, which reads the same cookie and mints
-it in the browser when `difLoad()` did not run. Page views from `initDif({ pageViews: "auto" })`
-carry it as the user id, marked anonymous (`anon`): dif counts it as a visitor,
-not as a signed-in user. If you need no cookie, use the dif tracking script for
-page views and do not call `difLoad()`. With `consent: "required"`, `initDif()`
+it in the browser when `difLoad()` did not run. Send page views with the dif
+tracking script and its site key (`dif_site_…`), and leave `pageViews` off in
+`initDif()`. Today the SDK cannot send page views, `anonymous: true` tracks or
+`identify` traits with a project key: they go to `/v1/batch`, which accepts
+only site keys. A backend fix is planned. If you need no cookie, do not call
+`difLoad()`. With `consent: "required"`, `initDif()`
 reads or mints the cookie only after `dif.consent(true)`; `difLoad()` does not
 check consent. Decide with your own legal advice whether the cookie needs
 consent in your market.
@@ -127,7 +129,7 @@ stripped from the address bar. Works in production too. Pass
 
 - `difLoad(event, opts?)` → `DifData`: server load helper (`@dif.sh/svelte/server`).
 - `attributesFromHeaders(headers)` → `AttributeBag`: default header mapping; override via `opts.deriveAttributes`.
-- `initDif(opts)`: client init; call once in the root layout. `opts.allowOverrides` / `opts.preview` (default true). `opts.pageViews: "auto"` sends a page view on load and on each SvelteKit navigation.
+- `initDif(opts)`: client init; call once in the root layout. `opts.allowOverrides` / `opts.preview` (default true). Leave `opts.pageViews` off; page views come from the tracking script with the site key.
 - `page(opts?)`: send one page view.
 - `identify(userId, traits?)`: set the user id. Traits also send an identify event.
 - `experiment(id, branches)` → `Readable<{ value, variant }>`.
