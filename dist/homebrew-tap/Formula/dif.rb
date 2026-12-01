@@ -12,28 +12,28 @@
 class Dif < Formula
   desc "Feature flags and A/B tests as Markdown files in your repo"
   homepage "https://dif.sh"
-  version "0.11.0"
+  version "0.12.0"
   license "MIT"
 
   on_macos do
     on_arm do
       url "https://github.com/dif-sh/dif/releases/download/v#{version}/dif-aarch64-apple-darwin.tar.gz"
-      sha256 "d70ea017ab0209c37436804ad8a507b9308fe7f861280f823f69eb58ef8f564c"
+      sha256 "d5b464b8f369f626fcf56ef5691ec1c0335774c7b31b5f20c7bbd650ef599c95"
     end
     on_intel do
       url "https://github.com/dif-sh/dif/releases/download/v#{version}/dif-x86_64-apple-darwin.tar.gz"
-      sha256 "fb7a15ac7e0fd6df82cd7e42e3f5b524c931c97bea2810d017f8462f2e3340ea"
+      sha256 "766342fcaa57b6ecd9b6798b357932c800314a4a1b94fbbf0cf4b57956da453a"
     end
   end
 
   on_linux do
     on_intel do
       url "https://github.com/dif-sh/dif/releases/download/v#{version}/dif-x86_64-unknown-linux-musl.tar.gz"
-      sha256 "c0d209af4c1a99e4ab11a2c399e2a0868c52eec3c99b081167b4ae31132f5bfb"
+      sha256 "0b74608543070177253ad7fdf806bd7e79c0de10226d3f0480e03822a890d402"
     end
     on_arm do
       url "https://github.com/dif-sh/dif/releases/download/v#{version}/dif-aarch64-unknown-linux-musl.tar.gz"
-      sha256 "d0ba2bedfd0d0b3d37ba94d9fdc680832232eb1b15f9fa5f245c58749be75d83"
+      sha256 "2d6813a4ddb6cf4bbf67c8a5ba38314eba6f1082e3a0063e532c03e22fec5b20"
     end
   end
 
