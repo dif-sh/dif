@@ -259,7 +259,8 @@ pub(crate) fn link_project(
             let resp = client
                 .post("/v1/cli/projects", &body)
                 .map_err(|e| match e {
-                    _ if e.code() == Some("no_org") => no_org(&session.cloud_url),
+                    _ if e.code() == Some("no_org") => server_no_org(&e, &session.cloud_url),
+                    _ if e.code() == Some("org_required") => org_required(&e),
                     ApiError::Status { status: 404, .. } => Failure::new(
                         "org_not_found",
                         2,
@@ -307,17 +308,40 @@ pub(crate) fn project_label(org: &str, slug: &str) -> String {
     }
 }
 
-fn no_org(cloud_url: &str) -> Failure {
+fn no_org(create_url: &str) -> Failure {
     Failure::new(
         "no_org",
         2,
         format!(
             "your dif.sh login has no org; \
-             ask an org owner to invite you, \
-             or sign in with an email on a domain your org claimed, \
-             or create an org at {cloud_url}; \
-             then run dif connect --create --org <slug>"
+             ask an org owner or admin to invite you, accept the invitation, \
+             or create an org at {create_url}; \
+             then run dif connect --create"
         ),
+    )
+}
+
+fn server_no_org(e: &ApiError, cloud_url: &str) -> Failure {
+    let create_url = e
+        .field("create_url")
+        .and_then(Value::as_str)
+        .unwrap_or(cloud_url);
+    let f = no_org(create_url).with("create_url", json!(create_url));
+    match e.field("invitations") {
+        Some(inv) => f.with("invitations", inv.clone()),
+        None => f,
+    }
+}
+
+fn org_required(e: &ApiError) -> Failure {
+    let f = Failure::new(
+        "org_required",
+        2,
+        "this login is in more than one org; pass --org <slug> with --create",
+    );
+    f.with(
+        "orgs",
+        e.field("orgs").cloned().unwrap_or_else(|| json!([])),
     )
 }
 
@@ -587,7 +611,12 @@ mod tests {
     fn create_refused_with_no_org_says_how_to_join_or_create() {
         let server = FakeServer::start(|req| match (req.method.as_str(), req.path.as_str()) {
             (_, "/v1/cli/whoami") => (200, r#"{"orgs":[]}"#.into()),
-            ("POST", "/v1/cli/projects") => (409, r#"{"error":"no_org"}"#.into()),
+            ("POST", "/v1/cli/projects") => (
+                409,
+                r#"{"error":"no_org","create_url":"https://c.test/orgs/new",
+                    "invitations":[{"org":{"slug":"niftic","name":"Niftic"},"role":"admin"}]}"#
+                    .into(),
+            ),
             _ => (404, r#"{"error":"not_found"}"#.into()),
         });
         let tmp = tempfile::tempdir().unwrap();
@@ -599,7 +628,37 @@ mod tests {
         let f = link_project(tmp.path(), &a, &env, false, "shop").unwrap_err();
         assert_eq!((f.code, f.exit), ("no_org", 2));
         assert!(f.message.contains("invite"), "{}", f.message);
-        assert!(f.message.contains("--org"), "{}", f.message);
+        assert!(
+            f.message.contains("https://c.test/orgs/new"),
+            "{}",
+            f.message
+        );
+        let v = f.to_json();
+        assert_eq!(v["create_url"], "https://c.test/orgs/new");
+        assert_eq!(v["invitations"][0]["org"]["slug"], "niftic");
+    }
+
+    #[test]
+    fn create_refused_for_many_orgs_is_org_required() {
+        let server = FakeServer::start(|req| match (req.method.as_str(), req.path.as_str()) {
+            (_, "/v1/cli/whoami") => (200, r#"{"orgs":[]}"#.into()),
+            ("POST", "/v1/cli/projects") => (
+                400,
+                r#"{"error":"org_required","message":"Name the org.",
+                    "orgs":[{"slug":"a","name":"A","role":"owner"}]}"#
+                    .into(),
+            ),
+            _ => (404, r#"{"error":"not_found"}"#.into()),
+        });
+        let tmp = tempfile::tempdir().unwrap();
+        let env = env_with_token(Some(&server.url));
+        let a = Args {
+            create: true,
+            ..args()
+        };
+        let f = link_project(tmp.path(), &a, &env, false, "shop").unwrap_err();
+        assert_eq!((f.code, f.exit), ("org_required", 2));
+        assert_eq!(f.to_json()["orgs"][0]["slug"], "a");
     }
 
     #[test]

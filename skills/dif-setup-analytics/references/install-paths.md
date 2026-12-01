@@ -1,6 +1,6 @@
 # Install paths
 
-Every app gets page views from the script tag, once per page. An app that uses `@dif.sh/sdk` also keeps the SDK for flags, tracks and exposures, with SDK page views off.
+The script tag is the recommended page-view path, once per page. SDK `pageViews: "auto"` is only for an app that already has `@dif.sh/sdk` installed. Never use both. An app that uses `@dif.sh/sdk` keeps the SDK for flags, tracks and exposures.
 
 ## Script tag
 
@@ -39,15 +39,15 @@ Framework notes:
 Keep the SDK for flags, tracks and exposures. Add the script tag above for page views.
 
 - Keep `dif/config.yaml` as it is. `dif build` puts its key into `dif/generated/events.ts`, and the SDK sends tracks and exposures with it. Never run `dif connect --key` with a site key: the site key accepts only its listed origins, so tracks and exposures from other origins would fail.
-- Leave `pageViews` out of `dif.init`, `<DifProvider config>` and `initDif`. If the code has `pageViews: "auto"`, remove it. The SDK also skips its page views when the script is on the page, but one path is clearer.
+- With the script tag, do not add `pageViews` to `dif.init`, `<DifProvider config>` or `initDif`. If the code already has `pageViews: "auto"`, keep it and use "SDK page views" below in place of the script tag.
 - Signed-in users for page views: use `data-user-id`, or `window.dif?.identify(id)` after the script loads, as above. The SDK's `dif.identify` sets the id for SDK calls only, and sends traits with the config key. The script does not see it.
 - Keep the SDK's `userId` in `dif.init` for tracks.
 - Track with `dif.track(name, { props, value, currency })`. Tracks with no user id are dropped. For events from visitors who are not signed in, set `anonymous: true` in `dif.init`.
 - Consent: add `data-consent="required"` to the script tag and `consent: "required"` to `dif.init`. Call `window.dif.consent()` and the SDK's `dif.consent()` with the CMP's current state, and from the CMP's change callback.
 
-## SDK page views (second option)
+## SDK page views
 
-Settings → Site also shows an npm snippet with `pageViews: "auto"`. Use it only when the person asks for SDK page views in an SPA that already uses `@dif.sh/sdk`. Then the page has no script tag, and the SDK sends page views with the site key. Never use both paths on one page.
+SDK `pageViews: "auto"` is only for an app that already has `@dif.sh/sdk` installed. Settings → Site shows it as an npm snippet. Use it when the init already has `pageViews: "auto"`, or when the person asks for it. Then the page has no script tag, and the SDK sends page views with the site key. Never use both paths on one page.
 
 ## Server
 

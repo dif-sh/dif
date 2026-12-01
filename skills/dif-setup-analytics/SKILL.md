@@ -7,7 +7,7 @@ description: Set up dif analytics in an app and prove events arrive. Installs th
 
 Use this skill to make a project send the right events to dif analytics, and to prove that they arrive. At the end:
 
-- The app sends page views in exactly one way: the script tag. An app that uses `@dif.sh/sdk` keeps it for flags, tracks and exposures.
+- The app sends page views in exactly one way. The script tag is the recommended path. SDK `pageViews: "auto"` is only for an app that already has `@dif.sh/sdk` installed. Never use both. An app that uses `@dif.sh/sdk` keeps it for flags, tracks and exposures.
 - `dif/config.yaml` still has the same key as before.
 - `dif/tracking-plan.yaml` lists the events the app sends.
 - Every metric in a draft or active experiment has a `dif.track()` call with the exact same name.
@@ -72,7 +72,7 @@ Find these before you change anything:
    - `service_unavailable` or `cloud_error`: dif analytics is down for a moment. Wait `retry_after` seconds (or one minute), then run the same command once more. If it fails again, use "When login fails" below.
    - `dif site` is unknown: tell the person to open Settings → Site in dif analytics, turn it on and paste the origin list. Wait until they say it is done.
 
-**When login fails.** If `dif auth login` or `dif auth login --resume` fails twice, or a fallback above sends you here, do not retry in a loop. Use the dashboard:
+**When login fails.** On `service_unavailable` during login, run `dif auth login --resume` once more. If that fails, start a new `dif auth login` once. If that fails too, or a fallback above sends you here, do not retry in a loop. Use the dashboard:
 
 1. Tell the person the CLI could not sign in, and show `message`.
 2. Ask them to open Settings → Site in dif analytics, turn it on and add the origin list from item 1.
@@ -83,13 +83,16 @@ Never pass `--replace` unless the person asks to remove origins. Never pass `--r
 
 ## Step 3. Install page views
 
-Every app gets page views from the script tag in `<head>`. Follow `references/install-paths.md`. This is the one recommended path.
+The script tag in `<head>` is the recommended page-view path. Follow `references/install-paths.md`.
 
-Settings → Site in dif analytics also shows an npm snippet with `pageViews: "auto"`. It is a second option for an SPA that already uses `@dif.sh/sdk`. Use it only when the person asks for it. Then add no script tag, and use the site key only in that snippet.
+SDK `pageViews: "auto"` is only for an app that already has `@dif.sh/sdk` installed. Never use both on one page: page views would count twice. Settings → Site in dif analytics shows it as an npm snippet.
 
-If the app uses `@dif.sh/sdk`, keep it for flags, tracks and exposures. Add the script tag, and leave the SDK's `pageViews` off. If the code has `pageViews: "auto"`, remove it. Page views from both would count twice.
+- No SDK: add the script tag.
+- The SDK with no `pageViews`: add the script tag. Keep the SDK for flags, tracks and exposures, and do not add `pageViews`.
+- The SDK with `pageViews: "auto"` already: keep it and add no script tag. Do not remove it. Put the site key from Step 2 in the init as the npm snippet shows.
+- The SDK, and the person asks for SDK page views: use the npm snippet, and add no script tag.
 
-Then:
+Then, for the script tag (on the SDK path, the Keys item also applies):
 
 - Set `data-domains` to the production hostnames, so preview deploys send nothing.
 - Use `data-spa="hash"` only for a hash router.

@@ -44,7 +44,7 @@ Branch on `error`, not on the exit-code number. Treat any non-zero exit as failu
 |---|---|---|
 | `not_logged_in` | 2 | No usable credential: no `dif_cli_` token in `DIF_TOKEN`, and no credentials file for the current cloud URL. A stored login applies only to the cloud URL that issued it. The current cloud URL is `DIF_CLOUD_URL`, or `https://cloud.dif.sh` when it is unset, so a local login does not apply without `DIF_CLOUD_URL`. |
 | `token_invalid` | 2 | The server rejected the token (revoked, expired). The CLI deletes the local credential. |
-| `forbidden` | 1 | The token is valid but lacks the role or scope. |
+| `forbidden` | 1 | The token is valid but lacks the role or scope. `message` is the server's text when it sends one. |
 | `cloud_unreachable` | 1 | DNS, TLS, timeout or connection failure. |
 | `cloud_error` | 1 | The server answered 5xx or returned a body the CLI can't read. |
 | `service_unavailable` | 1 | The server answered `service_unavailable`, a short outage. `retry_after` (seconds) is included when sent. Try again later. |
@@ -245,7 +245,8 @@ Success:
 |---|---|---|
 | `no_workspace` | 2 | No `dif/` here. This error is unchanged. |
 | `org_not_found` / `project_not_found` | 2 | An unknown slug was passed. |
-| `no_org` | 2 | The login has no org (`whoami` returns `orgs: []`), and there is no project to link, or the server refused `--create` because the login has no org. Join an org (an invite, or a sign-in email on a domain the org claimed) or create one in the web app, then run `dif connect --create --org <slug>`. Projects with `org: null` can still be linked with `--project <slug>`. |
+| `no_org` | 2 | The login has no org (`whoami` returns `orgs: []`), and there is no project to link, or the server refused `--create` because the login has no org. On a server refusal, the error keeps the server's `create_url` and `invitations`. Accept an invitation or create an org at `create_url`, then run `dif connect --create`. Projects with `org: null` can still be linked with `--project <slug>`. |
+| `org_required` | 2 | The server refused `--create` with no `--org` because the login can create projects in more than one org. `orgs` lists them. Run again with `--org <slug>`. |
 | `usage` | 2 | `--project` was combined with `--create`, or `--url` names a host other than the login's. |
 
 ---

@@ -72,9 +72,9 @@ export function agentReport({ pm, exit, init = null, failed }) {
     ["login", ["auth", "login"], "dif-connect-cloud", "Sign the CLI in. The person approves in the browser."],
     [
       "connect",
-      ["connect", "--create", "--org", "<slug>"],
+      ["connect", "--create", "--json"],
       "dif-connect-cloud",
-      "Create the project in the person's dif org. On no_org, they join or create an org first.",
+      "Create the project in the person's dif org. On no_org or org_required, follow the skill.",
     ],
     [
       "site",

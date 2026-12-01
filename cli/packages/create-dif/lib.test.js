@@ -123,7 +123,7 @@ test("agentReport lists next steps with the manager's exec", () => {
     report.next_steps.map((s) => s.command),
     [
       "pnpm exec dif auth login",
-      "pnpm exec dif connect --create --org <slug>",
+      "pnpm exec dif connect --create --json",
       "pnpm exec dif site setup",
     ],
   );
