@@ -189,7 +189,8 @@ pub(crate) fn link_project(
     };
     let detected = detect_github_repo(root);
 
-    // With no org, the server makes a personal org on create.
+    // An older server makes a personal org on create.
+    // A newer one answers no_org.
     let orgless = orgs.is_empty() && args.project.is_none();
     let orgless_projects = if orgless && !args.create {
         let projects = list_projects(&client, None).map_err(fail)?;
@@ -258,6 +259,7 @@ pub(crate) fn link_project(
             let resp = client
                 .post("/v1/cli/projects", &body)
                 .map_err(|e| match e {
+                    _ if e.code() == Some("no_org") => no_org(&session.cloud_url),
                     ApiError::Status { status: 404, .. } => Failure::new(
                         "org_not_found",
                         2,
@@ -310,9 +312,11 @@ fn no_org(cloud_url: &str) -> Failure {
         "no_org",
         2,
         format!(
-            "your dif.sh login has no org and no projects; \
-             run dif connect --create to make a personal org and project, \
-             or create or join an org at {cloud_url}"
+            "your dif.sh login has no org; \
+             ask an org owner to invite you, \
+             or sign in with an email on a domain your org claimed, \
+             or create an org at {cloud_url}; \
+             then run dif connect --create --org <slug>"
         ),
     )
 }
@@ -577,6 +581,25 @@ mod tests {
         let create = requests.iter().find(|r| r.method == "POST").unwrap();
         let body: Value = serde_json::from_str(&create.body).unwrap();
         assert!(body.get("org").is_none(), "{body}");
+    }
+
+    #[test]
+    fn create_refused_with_no_org_says_how_to_join_or_create() {
+        let server = FakeServer::start(|req| match (req.method.as_str(), req.path.as_str()) {
+            (_, "/v1/cli/whoami") => (200, r#"{"orgs":[]}"#.into()),
+            ("POST", "/v1/cli/projects") => (409, r#"{"error":"no_org"}"#.into()),
+            _ => (404, r#"{"error":"not_found"}"#.into()),
+        });
+        let tmp = tempfile::tempdir().unwrap();
+        let env = env_with_token(Some(&server.url));
+        let a = Args {
+            create: true,
+            ..args()
+        };
+        let f = link_project(tmp.path(), &a, &env, false, "shop").unwrap_err();
+        assert_eq!((f.code, f.exit), ("no_org", 2));
+        assert!(f.message.contains("invite"), "{}", f.message);
+        assert!(f.message.contains("--org"), "{}", f.message);
     }
 
     #[test]

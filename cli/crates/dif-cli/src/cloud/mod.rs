@@ -59,6 +59,17 @@ impl ApiError {
                 retry_after,
                 hint,
             } => {
+                if code.as_deref() == Some("service_unavailable") {
+                    let mut f = Failure::new(
+                        "service_unavailable",
+                        1,
+                        "dif analytics is down for a moment; try again in a few minutes",
+                    );
+                    if let Some(secs) = retry_after {
+                        f = f.with("retry_after", json!(secs));
+                    }
+                    return f;
+                }
                 let mapped = site_route_failure(status, code.as_deref());
                 if let Some(f) = mapped {
                     return match hint {
@@ -408,6 +419,14 @@ mod tests {
     fn unauthenticated_401_is_token_invalid() {
         let f = server_error(401, r#"{"error":"unauthenticated"}"#);
         assert_eq!((f.code, f.exit), ("token_invalid", 2));
+    }
+
+    #[test]
+    fn service_unavailable_is_its_own_code() {
+        let f = server_error(503, r#"{"error":"service_unavailable","retry_after":30}"#);
+        assert_eq!((f.code, f.exit), ("service_unavailable", 1));
+        assert!(f.message.contains("try again"), "{}", f.message);
+        assert_eq!(f.to_json()["retry_after"], 30);
     }
 
     #[test]

@@ -8,7 +8,7 @@ Put it in `<head>` of every page, once. In a layout, put it in the root layout o
 
 ```html
 <script defer src="https://cdn.dif.sh/s/v1.js"
-        data-key="dif_pk_live_…"
+        data-key="dif_site_live_…"
         data-domains="example.com,www.example.com"></script>
 ```
 
@@ -44,6 +44,10 @@ Keep the SDK for flags, tracks and exposures. Add the script tag above for page 
 - Keep the SDK's `userId` in `dif.init` for tracks.
 - Track with `dif.track(name, { props, value, currency })`. Tracks with no user id are dropped. For events from visitors who are not signed in, set `anonymous: true` in `dif.init`.
 - Consent: add `data-consent="required"` to the script tag and `consent: "required"` to `dif.init`. Call `window.dif.consent()` and the SDK's `dif.consent()` with the CMP's current state, and from the CMP's change callback.
+
+## SDK page views (second option)
+
+Settings → Site also shows an npm snippet with `pageViews: "auto"`. Use it only when the person asks for SDK page views in an SPA that already uses `@dif.sh/sdk`. Then the page has no script tag, and the SDK sends page views with the site key. Never use both paths on one page.
 
 ## Server
 
