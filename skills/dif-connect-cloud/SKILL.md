@@ -74,7 +74,7 @@ Add `--org <slug>` only when `orgs` has more than one entry. When `orgs` is empt
 
 If `repo.status` is `"unlinked"`, show `repo.github_install_url` to the person. Tell them that dif analytics syncs the experiment files from the repo after they install the GitHub App. Events work before the install.
 
-Only org owners and admins can install the GitHub App for the org. If the person is a member, they ask an owner or admin to open `repo.github_install_url`.
+Only org owners and admins can install the GitHub App for the org. A member gets `repo.github_install_url: null` and `repo.error: "install_forbidden"`, with `repo.message`. Show `repo.message`. Tell the member to ask an org owner or admin to connect GitHub from the project's Settings in dif analytics. Do not send them a link to install the app.
 
 If `repo.status` is `"linked"`, there is nothing to do. Show `dashboard_url` in both cases.
 

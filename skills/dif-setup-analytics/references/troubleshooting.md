@@ -23,7 +23,7 @@ Page views arrive but one event is missing from `dif events --plan`:
 
 - That code path has not run since the deploy. Ask the person to do the action once.
 - The name differs. Compare the `dif.track()` call with the plan, byte for byte.
-- The track has no user id and `anonymous` is off. The SDK drops it.
+- The track has no user id. The SDK drops it. With `anonymous: true`, the SDK sends it to `/v1/batch`, which refuses the project key today. Use `window.dif.track()` from the script tag.
 - The track or exposure gets 403 `site_key_not_allowed`. It was sent with a site key. Send tracks and exposures with the project key (`dif_pk_…`) from `dif/config.yaml`.
 - The page uses the SDK in `mode: custom`. Those events go to the person's own handlers.
 - The event was sent with the test key. `dif events` shows live events only.

@@ -1,6 +1,6 @@
 # Install paths
 
-The script tag is the recommended page-view path, once per page. SDK `pageViews: "auto"` is only for an app that already has `@dif.sh/sdk` installed. Never use both. An app that uses `@dif.sh/sdk` keeps the SDK for flags, tracks and exposures.
+Page views use the script tag with the site key, once per page. An app that uses `@dif.sh/sdk` keeps the SDK for flags, tracks and exposures, with the project key and `pageViews` off. See "SDK limits" below.
 
 ## Script tag
 
@@ -39,15 +39,23 @@ Framework notes:
 Keep the SDK for flags, tracks and exposures. Add the script tag above for page views.
 
 - Keep `dif/config.yaml` as it is. `dif build` puts its key into `dif/generated/events.ts`, and the SDK sends tracks and exposures with it. Never run `dif connect --key` with a site key: the site key accepts only its listed origins, so tracks and exposures from other origins would fail.
-- With the script tag, do not add `pageViews` to `dif.init`, `<DifProvider config>` or `initDif`. If the code already has `pageViews: "auto"`, keep it and use "SDK page views" below in place of the script tag.
-- Signed-in users for page views: use `data-user-id`, or `window.dif?.identify(id)` after the script loads, as above. The SDK's `dif.identify` sets the id for SDK calls only, and sends traits with the config key. The script does not see it.
+- Do not add `pageViews` to `dif.init`, `<DifProvider config>` or `initDif`. If the code already has `pageViews: "auto"`, remove it and add the script tag. See "SDK limits" below.
+- Signed-in users for page views: use `data-user-id`, or `window.dif?.identify(id)` after the script loads, as above. The SDK's `dif.identify` sets the id for SDK calls only, and its traits do not arrive today. The script does not see it.
 - Keep the SDK's `userId` in `dif.init` for tracks.
-- Track with `dif.track(name, { props, value, currency })`. Tracks with no user id are dropped. For events from visitors who are not signed in, set `anonymous: true` in `dif.init`.
+- Track with `dif.track(name, { props, value, currency })`. Tracks with no user id are dropped. Do not set `anonymous: true` in `dif.init`. For events from visitors who are not signed in, use `window.dif.track()` from the script tag.
 - Consent: add `data-consent="required"` to the script tag and `consent: "required"` to `dif.init`. Call `window.dif.consent()` and the SDK's `dif.consent()` with the CMP's current state, and from the CMP's change callback.
 
-## SDK page views
+## SDK limits
 
-SDK `pageViews: "auto"` is only for an app that already has `@dif.sh/sdk` installed. Settings → Site shows it as an npm snippet. Use it when the init already has `pageViews: "auto"`, or when the person asks for it. Then the page has no script tag, and the SDK sends page views with the project key (`dif_pk_…`) from `dif/config.yaml`. Never put a site key (`dif_site_…`) in the SDK init. Site keys are only for the script tag. Never use both paths on one page.
+The SDK uses the project key (`dif_pk_…`) from `dif/config.yaml`, with `pageViews` off. Today the SDK cannot send page views, tracks with `anonymous: true` or `identify` traits with a project key. Those go to `/v1/batch`, and `/v1/batch` accepts only site keys. This is a known limit, and a backend fix is planned.
+
+Until the fix lands:
+
+- Page views: use the script tag. If the person asks for SDK page views, tell them about this limit.
+- Visitors who are not signed in: use `window.dif.track()` from the script tag.
+- Signed-in users: use `data-user-id` or `window.dif?.identify(id)`.
+
+Settings → Site also shows an npm snippet. Do not use it for page views. Never put a site key (`dif_site_…`) in the SDK init. Site keys are only for the script tag.
 
 ## Server
 

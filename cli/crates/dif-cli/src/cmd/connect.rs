@@ -285,6 +285,11 @@ pub(crate) fn link_project(
     let mut repo = json!({ "status": status, "detected": detected });
     if status != "linked" {
         repo["github_install_url"] = resp["repo"]["github_install_url"].clone();
+        for field in ["error", "message"] {
+            if !resp["repo"][field].is_null() {
+                repo[field] = resp["repo"][field].clone();
+            }
+        }
     }
     Ok(Link {
         dashboard_url: resp["dashboard_url"]
@@ -456,6 +461,8 @@ fn report_success(switched_from_custom: bool, link: Option<&Link>, json: bool) {
         println!("  {verb} project {} ({})", l.slug, l.dashboard_url);
         if let Some(url) = l.repo["github_install_url"].as_str() {
             println!("  Install the GitHub App to sync specs: {url}");
+        } else if let Some(msg) = l.repo["message"].as_str() {
+            println!("  {msg}");
         }
     }
     if switched_from_custom {
@@ -931,6 +938,43 @@ mod tests {
 
         let link = link_project(tmp.path(), &a, &env, false, "shop").unwrap();
         assert_eq!(link.repo, json!({ "status": "linked", "detected": null }));
+    }
+
+    #[test]
+    fn a_member_gets_the_repo_error_and_message() {
+        let server = FakeServer::start(|req| match req.path.as_str() {
+            "/v1/cli/whoami" => (200, r#"{"orgs":[{"slug":"acme","name":"Acme"}]}"#.into()),
+            "/v1/cli/projects?org=acme" => (
+                200,
+                r#"{"projects":[{"slug":"acme-shop","org":"acme","repo":null}]}"#.into(),
+            ),
+            _ => (
+                200,
+                format!(
+                    r#"{{"project_key":"{KEY}","repo":{{"status":"unlinked","github_install_url":null,
+                    "error":"install_forbidden","message":"Ask an org owner or admin."}}}}"#
+                ),
+            ),
+        });
+        let tmp = tempfile::tempdir().unwrap();
+        let env = env_with_token(Some(&server.url));
+        let a = Args {
+            project: Some("acme-shop".into()),
+            ..args()
+        };
+
+        let link = link_project(tmp.path(), &a, &env, false, "shop").unwrap();
+        let v = success_json("dif/config.yaml", false, Some(&link));
+        assert_eq!(
+            v["repo"],
+            json!({
+                "status": "unlinked",
+                "detected": null,
+                "github_install_url": null,
+                "error": "install_forbidden",
+                "message": "Ask an org owner or admin.",
+            })
+        );
     }
 
     #[test]
