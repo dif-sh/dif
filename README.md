@@ -271,8 +271,10 @@ the same failed idea does not get rebuilt by someone new in two years.
 
 `dif init` merges a managed block into `CLAUDE.md`, `AGENTS.md`, and
 `.github/copilot-instructions.md`, writes a Cursor project rule to
-`.cursor/rules/dif.mdc`, and installs Claude Code skills for authoring
-experiments, concluding them, triaging them from dif.sh Cloud results, and
+`.cursor/rules/dif.mdc`, and installs the dif skills into `.claude/skills/` and
+`.agents/skills/` (Codex, Cursor and Copilot read the second one). The files
+lead with dif analytics: adding it, then reading results. Flags and experiments
+follow: authoring, concluding, triaging from dif.sh Cloud results, and
 generating surfaces. `dif build` writes
 `dif/context.json`: every active experiment, plus the most recent learning on
 each surface. Re-running `dif init` is safe: when the files dif owns already
@@ -281,13 +283,14 @@ match, it exits 0 and only refreshes the managed blocks.
 Use `--agents` to scaffold only a subset: a comma-separated list of `claude`
 (`CLAUDE.md` + the `.claude/skills/dif-*` skills), `general` (`AGENTS.md`),
 `cursor` (`.cursor/rules/dif.mdc`), `copilot`
-(`.github/copilot-instructions.md`), or `none`. Omit the flag to install all
-four. `--agents none` writes no agent files (the former `--no-agent-files`,
+(`.github/copilot-instructions.md`), `codex` (`AGENTS.md` + the
+`.agents/skills/dif-*` skills), or `none`. `cursor` and `copilot` also write
+`.agents/skills/`. Omit the flag to install all five. `--agents none` writes no agent files (the former `--no-agent-files`,
 now a hidden alias). A dif block left in `.cursorrules` by an older dif is
 refreshed; a new `.cursorrules` is never created.
 
 After you upgrade dif, run `dif init --agents-only` to get the new skills and
-agent guidance. It rewrites the `.claude/skills/dif-*` skills and
+agent guidance. It rewrites the `.claude/skills/dif-*` and `.agents/skills/dif-*` skills and
 `.cursor/rules/dif.mdc`, and refreshes the managed blocks. It never touches
 `dif/`, so your config, surfaces and learnings stay as they are. Combine it
 with `--agents` to refresh a subset.
