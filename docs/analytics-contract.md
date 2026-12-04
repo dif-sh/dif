@@ -117,8 +117,10 @@ direction: decrease
 
 `metrics.primary` and each entry of `metrics.guardrails` in an experiment file is a metric id. It resolves to `dif/metrics/<id>.yaml`. The value stays a plain string, so old experiment files do not change form.
 
-- A draft or active experiment whose reference has no metric file is an error (`E017`) when the folder `dif/metrics/` exists. `dif init` creates the folder.
-- In a workspace with no `dif/metrics/` folder the same case is a warning (`W007`), so a workspace from before this contract still passes `dif validate`.
+- A draft or active experiment whose reference has no metric file is an error (`E017`) when the workspace has at least one metric file (`dif/metrics/*.yaml`).
+- In a workspace with no metric file the same case is a warning (`W007`), so a workspace from before this contract still passes `dif validate`.
+- The rule looks only at files, not at folders. Git does not keep an empty folder, so a local checkout, a fresh clone, CI and the cloud sync all see the same result.
+- `dif init` writes no metric file. A re-run of `dif init` in an old workspace does not change `W007` to `E017`. The first metric file that a person adds does.
 - Concluded and archived experiments are not checked.
 - `W006` (metric missing from the tracking plan) applies only to a reference with no metric file. A reference that resolves is checked through the metric's own `event` (`W008`).
 - An id listed twice counts once. If it is the primary, it is not also a guardrail.
@@ -207,13 +209,13 @@ Next: test the old address form against the new one on mobile only.
 | `E014` | A metric file does not parse: bad YAML, unknown key, missing required key, wrong type, unknown `kind` or `direction`, `version` not `1`. | `kind: funnel`; `version: 2`; `owner: x` |
 | `E015` | A metric `id` breaks the id rule or is not equal to the file name. | `id: Revenue`; `id: revenue` in `dif/metrics/rev.yaml` |
 | `E016` | A key does not fit the kind, or a value is out of range. | `kind: sum` with no `value`; `kind: conversion` with no `window_days`; `window_days: 0` or `120`; `window_days` on `unique_users`; `numerator` on `count`; `event` on `ratio`; an empty `filter` list; a filter entry with two keys or a mapping value; an `event` that breaks the name rule |
-| `E017` | A draft or active experiment refers to a metric with no file, and `dif/metrics/` exists. | `primary: checkout_started` with no `dif/metrics/checkout_started.yaml` |
+| `E017` | A draft or active experiment refers to a metric with no file, and at least one `dif/metrics/*.yaml` file exists. | `primary: checkout_started` with no `dif/metrics/checkout_started.yaml` |
 | `E018` | `dif/goals.yaml` does not parse: bad YAML, unknown key, missing required key, wrong type, unknown `period`, `version` not `1`. | `period: quarter` |
 | `E019` | A goal is not valid: its id breaks the id rule or is used twice, its metric has no file, its metric is a `conversion`, or its `owner` is not an email. | `metric: completed_checkout` where that metric is a conversion |
 | `E020` | An observation is not valid: the file name breaks the pattern, the front matter does not parse or has an unknown or missing key, `version` is not `1`, `date` is not the file name's date, `title` is empty, `period.start` is after `period.end`, or the body is empty. | `2026-12-4-drop.md`; `date: 2026-12-05` in `2026-12-04-drop.md` |
 | `E021` | An observation refers to a metric, surface or experiment that does not exist. | `surfaces: [chekout]` |
 | `E022` | `data_source` in `dif/config.yaml` is not valid (section 4). | `type: warehouse`; `type: dif-db` with no `url` |
-| `W007` | A draft or active experiment refers to a metric with no file, and `dif/metrics/` does not exist. | An old workspace. |
+| `W007` | A draft or active experiment refers to a metric with no file, and no `dif/metrics/*.yaml` file exists. | An old workspace. |
 | `W008` | A metric's `event` (or a ratio part's) is not in `dif/tracking-plan.yaml` and does not start with `$`. Only when the plan file exists. | `event: checkout_done` when the plan has `completed_checkout` |
 | `W009` | A `value` or a filter key is not in the `props` of its planned event. Only when the event is in the plan. | `value: total` when the plan lists `props: [amount]` |
 
@@ -230,7 +232,9 @@ A file with `E014`, `E018` or `E020` is not checked further. Other files still a
 | `--results` | Read the results from the data source, as `dif results <id>` does. This makes network calls or runs the connector. For the hosted source it needs login. |
 | `--results-file <path>` | Read a saved `dif results <id> --json` object from a file. `-` is stdin. No network. |
 
-The flags cannot be combined (`usage`, exit 2). With neither flag `dif conclude` works as before: no network, no snapshot. If the results cannot be read, `dif conclude` changes no file and returns the `dif results` error. A results object for another experiment is `results_mismatch` (exit 2). A metric file that is untracked or has uncommitted changes is `metric_definition_uncommitted` (exit 2), because the snapshot must name the commit of the definition that was used.
+The flags cannot be combined (`usage`, exit 2). With neither flag `dif conclude` works as before: no network, no snapshot. If the results cannot be read, `dif conclude` changes no file and returns the `dif results` error. A results object for another experiment is `results_mismatch` (exit 2).
+
+The snapshot must name the commit of the definition that was used. `dif conclude` takes `definition_commit` and `definition_dirty` from the results object (section 3.1), from `--results` or from the file. It does not compute them again at conclude time. It refuses with `metric_definition_uncommitted` (exit 2), and changes no file, when a metric in the object has `definition_dirty: true`, or has `definition_commit: null` and the workspace is in a git repo. `metric` names the first such metric.
 
 The snapshot is a `results:` key in the experiment's front matter. Field names and units are those of section 3.
 
@@ -245,7 +249,7 @@ The snapshot is a `results:` key in the experiment's front matter. Field names a
 | `results.arms[]` | list | `id` and `users` for each variant, control first. `users` is the sample size. |
 | `results.metrics[]` | list | Primary first, then guardrails in file order. |
 | `results.metrics[].id`, `.role`, `.kind`, `.status` | string | As in section 3. |
-| `results.metrics[].definition_commit` | string or null | Full SHA of the last commit that changed `dif/metrics/<id>.yaml`, from `git log -1 --format=%H -- <file>`. `null` when the workspace is not in a git repo. |
+| `results.metrics[].definition_commit` | string or null | The `definition_commit` of the results object (section 3.1). `null` only when the workspace is not in a git repo. |
 | `results.metrics[].arms[]` | list | `id` and `value` for each variant. Each treatment also has `lift`, `ci95`, `p_value` and `significant`. |
 
 ```yaml
@@ -368,8 +372,8 @@ One object (cli-contract section 1). Success:
 | `metrics[]` | list | Primary first, then guardrails in file order. |
 | `metrics[].role` | string | `primary` or `guardrail`. |
 | `metrics[].kind`, `.direction` | string | From the metric file. |
-| `metrics[].definition_commit` | string or null | As in section 2. `null` when not in a git repo or the file was never committed. |
-| `metrics[].definition_dirty` | boolean | `true` when the file is untracked or differs from `definition_commit`. |
+| `metrics[].definition_commit` | string or null | Full SHA of the last commit that changed `dif/metrics/<id>.yaml`, at or before the base commit: `git log -1 --format=%H <base> -- <file>`. The base is `source.synced_commit` for the hosted source and `HEAD` for the others. `null` when not in a git repo, when the file has no commit at or before the base, or when the base commit is null or not in the local repo. |
+| `metrics[].definition_dirty` | boolean | `true` when the definition that computed the numbers can differ from the file at `definition_commit`. For `dif-db` and `connector`: the working-tree file is untracked or differs from the file at `definition_commit`. For hosted: the file at `source.synced_commit` differs from the file at `HEAD` or in the working tree, or `synced_commit` is null or not in the local repo. When it is `true` for hosted, `caveats` has a line that names the metric and says the cloud has not synced the local definition. |
 | `metrics[].status` | string | `analyzed`, `insufficient_data` or `not_analyzed`. When it is `not_analyzed`, `reason` (string) says why. |
 | `metrics[].arms[]` | list | In file order, control first. Empty when `not_analyzed`. |
 | `…arms[].users` | integer | Users in the cohort for this variant. |
@@ -435,7 +439,7 @@ A failure never means zero users.
 
 ### 3.5 Hosted route
 
-`GET /v1/cli/projects/:slug/experiments/:id/results?from=<date>&to=<date>`. Scope: `events:read`. `from` and `to` are optional. The 200 body is the object of 3.1 without `ok`, `metrics[].definition_commit` and `metrics[].definition_dirty`; the CLI adds those from the local repo. Errors use the shape and codes of cli-contract section 6, plus `experiment_not_found` (404), which the CLI reports as `experiment_not_synced`.
+`GET /v1/cli/projects/:slug/experiments/:id/results?from=<date>&to=<date>`. Scope: `events:read`. `from` and `to` are optional. The 200 body is the object of 3.1 without `ok`, `metrics[].definition_commit` and `metrics[].definition_dirty`. The CLI adds those from the local repo, with `source.synced_commit` as the base (section 3.1), and adds the caveat when a definition is dirty. Errors use the shape and codes of cli-contract section 6, plus `experiment_not_found` (404), which the CLI reports as `experiment_not_synced`.
 
 ---
 
