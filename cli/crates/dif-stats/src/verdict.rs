@@ -110,7 +110,7 @@ pub struct VerdictInput<'a> {
 fn to_fixed(x: f64, places: usize) -> String {
     let scale = 10f64.powi(places as i32);
     let scaled = x * scale;
-    if scaled.fract() == 0.5 && scaled / scale == x {
+    if scaled.fract() == 0.5 && x.mul_add(scale, -scaled) == 0.0 {
         return format!("{:.places$}", (scaled.floor() + 1.0) / scale);
     }
     format!("{x:.places$}")
