@@ -57,7 +57,7 @@ Branch on `error`, not on the exit-code number. Treat any non-zero exit as failu
 | `DIF_TOKEN` | Used only when it holds a `dif_cli_…` token; then it wins over the credentials file. Any other value (for example a `dif_pat_` read token for MCP) is ignored with a note on stderr. `dif auth logout` doesn't delete or revoke it. |
 | `DIF_CLOUD_URL` | Cloud base URL. The default is `https://cloud.dif.sh`. |
 
-**Local-only commands** (`init`, `new`, `validate`, `build`, `qa`, `conclude`, `scaffold-audiences`, `connect --key`) **never** make network calls and never need login.
+**Local-only commands** (`init`, `new`, `validate`, `build`, `qa`, `conclude`, `scaffold-audiences`, `connect --key`) **never** make network calls and never need login. The one exception is opt-in: `dif conclude --results` reads the data source (section 9).
 
 ---
 
@@ -448,6 +448,21 @@ The six new Cloud error codes are `missing_scope`, `not_project_manager`, `site_
 
 ---
 
+## 9. dif analytics additions
+
+[analytics-contract.md](analytics-contract.md) holds the full text. All of it is additive under Change rule 1:
+
+- New files: `dif/metrics/<id>.yaml`, `dif/goals.yaml`, `dif/observations/<YYYY-MM-DD>-<slug>.md`, each with `version: 1`.
+- An experiment's `metrics.primary` and `metrics.guardrails` are metric ids. They stay plain strings.
+- New `dif validate` codes: `E014` to `E022`, `W007` to `W009`.
+- New optional config key: `data_source` (`hosted`, `dif-db` or `connector`). A config without it reads from hosted dif analytics.
+- New command: `dif results <experiment> [--from <date>] [--to <date>] [--project <slug>]`, with its JSON object and error codes.
+- New optional flags: `dif conclude --results` and `--results-file <path>`. They write a `results:` block into the experiment's front matter. `dif conclude --json` adds `results_written`. Without the flags `dif conclude` does not change.
+- New route: `GET /v1/cli/projects/:slug/experiments/:id/results`.
+- New protocol for custom connectors: `dif-connector/1`.
+
+---
+
 ## Clarifications (2026-11-05, after the build)
 
 These tighten cases that v1 left open. None of them changes a name, a type or a documented meaning, so the version stays `cli-contract/1`.
@@ -463,3 +478,4 @@ These tighten cases that v1 left open. None of them changes a name, a type or a 
 - 2026-11-25: `dif site setup`, `dif site check` and `dif events`, the four `/v1/cli/projects/:slug/…` routes, and six new error codes are additive under Change rule 1 (sections 6 and 8).
 - 2026-11-25: `dif site` works with no `dif/` workspace. It no longer returns `no_workspace` (section 8).
 - 2026-12-04: `dif site check` adds `dashboard_url`. It is additive under Change rule 1 (section 8).
+- 2026-12-04: the dif analytics additions of section 9 are additive under Change rule 1. `dif conclude` makes a network call only with the new `--results` flag (sections 1 and 9).
