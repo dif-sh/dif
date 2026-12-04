@@ -2,7 +2,7 @@
 
 This project uses dif analytics ([dif.sh](https://dif.sh)): analytics first, then feature flags and experiments as code. Experiments live as `.md` files under `dif/experiments/`, and a Rust CLI compiles them into a typed TypeScript artifact (`dif/generated/client.ts`) the app imports at render time.
 
-**Claude Code users:** the `.claude/skills/dif-*` skills contain the deep workflow guidance: `dif-setup-analytics`, `dif-author-experiment`, `dif-conclude-experiment`, `dif-triage-experiments`, `dif-generate-surfaces` and `dif-connect-cloud`. This file is the short orientation; the skills are loaded on demand when you draft, conclude or triage an experiment, or set up analytics.
+**Claude Code users:** the `.claude/skills/dif-*` skills contain the deep workflow guidance: `dif-setup-analytics`, `dif-author-experiment`, `dif-conclude-experiment`, `dif-triage-experiments`, `dif-generate-surfaces`, `dif-record-observation` and `dif-connect-cloud`. This file is the short orientation; the skills are loaded on demand when you draft, conclude or triage an experiment, or set up analytics.
 
 ## Start with analytics
 
@@ -114,6 +114,7 @@ Bad: `"Inconclusive."`
 - `.claude/skills/dif-author-experiment/`: full authoring workflow + references (frontmatter schema, every validation error with its fix, audience grammar).
 - `.claude/skills/dif-conclude-experiment/`: get the result from dif analytics, check the verdict, and write a Decision that becomes a useful Learning.
 - `.claude/skills/dif-triage-experiments/`: review every active experiment in the dif analytics overview, then ramp, turn off or conclude the ones that need action, with one PR per experiment in autonomous mode.
+- `.claude/skills/dif-record-observation/`: write a dated observation about the data to `dif/observations/`, link the experiments or metrics it concerns, and run `dif validate`.
 - `.claude/skills/dif-connect-cloud/`: sign the CLI in to dif analytics, link or create the project, write its publishable key, then `dif build`.
 - `.claude/skills/dif-generate-surfaces/`: for fresh repos, read the app and propose the initial set of surfaces. Useful right after `dif init`, or when `dif new --surface X` fails because X doesn't exist yet.
 - https://dif.sh/docs/mcp/: connect dif analytics with a read token, over MCP or as `DIF_TOKEN` for REST. The conclude and triage skills need one of them.

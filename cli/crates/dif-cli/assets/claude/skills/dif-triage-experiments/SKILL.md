@@ -147,18 +147,12 @@ Stop after 5 pushed branches in one run, counting any `fix_instrumentation` bran
 
 Do the id and verdict check from Step 3 first. If the row fails it, report `Skipped: unsafe id`. Make no branch.
 
-1. **Check freshness.** Get `get_experiment_results` for the id. Act only if all of these are true:
+1. **Check the results.** Run `dif results '<id>' --json` with the checked id. Act only if all of these are true:
+   - `ok` is `true`.
    - `verdict` is the same as in the overview.
-   - `meta.analysis_computed_at` is not `null`.
-   - `meta.analysis_computed_at` is less than 30 minutes before the current time. This command prints the current time. Do not put `analysis_computed_at` in the command.
+   - `srm.tripped` is `false`.
 
-     ```sh
-     node -e 'console.log(new Date().toISOString())'
-     ```
-
-   - No line in `caveats` starts with `Analysis is`.
-
-   If one of these is false, or `node` is not installed, skip the row and report "stale or changed". From here on, use `next_action` and `decision_draft` from this new response.
+   If one of these is false, skip the row and report "results changed or not usable" with the `error` code, when there is one. From here on, use `next_action` and `decision_draft` from this new response.
 2. **Name the branch.** The name has the step in it, so that each step of a ladder gets its own branch. Build it only from the checked verdict, the checked id and one checked integer.
    - `set_weights` row: `dif/<verdict>/<id>/w<n>`. For `turn_off`, `<n>` is `0`. For any other verdict, `<n>` is the new weight of the one variant whose weight goes up: compare `next_action.weights` with the row `weights`. If not exactly one variant goes up, skip the row and report it. `<n>` must match `^[0-9]{1,3}$`. If it does not, skip the row and report it.
    - `conclude` row: `dif/<verdict>/<id>/conclude`.

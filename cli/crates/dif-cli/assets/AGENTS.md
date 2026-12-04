@@ -114,6 +114,7 @@ Bad: `"Inconclusive."`
 - `.agents/skills/dif-author-experiment/`: full authoring workflow + references (frontmatter schema, every validation error with its fix, audience grammar).
 - `.agents/skills/dif-conclude-experiment/`: get the result from dif analytics, check the verdict, and write a Decision that becomes a useful Learning.
 - `.agents/skills/dif-triage-experiments/`: review every active experiment in the dif analytics overview, then ramp, turn off or conclude the ones that need action, with one PR per experiment in autonomous mode.
+- `.agents/skills/dif-record-observation/`: write a dated observation about the data to `dif/observations/`, link the experiments or metrics it concerns, and run `dif validate`.
 - `.agents/skills/dif-connect-cloud/`: sign the CLI in to dif analytics, link or create the project, write its publishable key, then `dif build`.
 - `.agents/skills/dif-generate-surfaces/`: for fresh repos, read the app and propose the initial set of surfaces. Useful right after `dif init`, or when `dif new --surface X` fails because X doesn't exist yet.
 - https://dif.sh/docs/mcp/: connect dif analytics with a read token, over MCP or as `DIF_TOKEN` for REST. The conclude and triage skills need one of them.

@@ -91,7 +91,8 @@ agent run the commands:
 | `dif-generate-surfaces` | *"Set up dif surfaces for this app"* | Reads your routes and pages, proposes the surface set, writes the files |
 | `dif-setup-analytics` | *"Set up dif analytics"* | Installs page views, plans and adds events, checks they arrive in dif analytics |
 | `dif-author-experiment` | *"Add a flag for the new checkout, mobile only"* | Drafts the frontmatter, picks weights, runs `dif validate` |
-| `dif-conclude-experiment` | *"Conclude checkout-cta-v2"* | Gets the result from dif.sh Cloud, writes the decision from its numbers, archives the file, logs the learning |
+| `dif-conclude-experiment` | *"Conclude checkout-cta-v2"* | Gets the result with `dif results`, writes the decision from its numbers, archives the file, logs the learning |
+| `dif-record-observation` | *"Write down why checkout conversion fell"* | Writes a dated note to `dif/observations/`, links the experiments and metrics it is about, runs `dif validate` |
 | `dif-triage-experiments` | *"Triage my experiments"* | Reads the dif.sh Cloud overview, then ramps, turns off or concludes each experiment that needs action, one PR each |
 | `dif-connect-cloud` | *"Connect this repo to dif Cloud"* | Signs the CLI in with a browser code, links or creates the dif.sh Cloud project, writes its key, runs `dif build` |
 
