@@ -82,7 +82,7 @@ function partSql(name, part, kind, windowDays, end, p) {
   const props = `e.${ident(e.props)}`;
   const upper = windowDays == null
     ? `${end}::timestamptz`
-    : `least(c.t0 + make_interval(days => ${p.add(windowDays)}), ${end}::timestamptz)`;
+    : `least(c.t0 + make_interval(hours => 24 * ${p.add(windowDays)}), ${end}::timestamptz)`;
   let value;
   if (part.value != null) {
     const key = p.add(part.value);

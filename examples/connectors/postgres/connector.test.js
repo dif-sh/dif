@@ -34,6 +34,7 @@ const exposures = [
   ["u6", "exp1", "treat", "2026-10-31T00:00:00Z"],
   ["u6", "exp1", "treat", "2026-11-10T00:00:00Z"],
   ["u7", "exp2", "control", "2026-11-02T00:00:00Z"],
+  ["u8", "exp3", "control", "2026-11-01T01:00:00Z"],
 ];
 
 const events = [
@@ -51,6 +52,7 @@ const events = [
   ["u3", "view", "2026-11-03T00:00:00Z", { path: "/Pricing" }],
   ["u5", "purchase", "2026-11-04T00:00:00Z", { amount: 999, currency: "usd" }],
   ["u6", "purchase", "2026-11-04T00:00:00Z", { amount: 999, currency: "usd" }],
+  ["u8", "purchase", "2026-11-02T01:30:00Z", { amount: 1, currency: "usd" }],
 ];
 
 const request = {
@@ -158,6 +160,21 @@ test("answers every kind with the hand-worked sums", { skip }, () => {
   const res = run(request);
   assert.equal(res.status, 0, res.stderr);
   assert.deepEqual(JSON.parse(res.stdout), expected);
+});
+
+test("window is 24 h per day across a DST change", { skip }, () => {
+  const body = {
+    ...request,
+    experiment: { id: "exp3", control: "control", variants: [{ id: "control", weight: 100 }] },
+    metrics: [{ id: "m_conv", kind: "conversion", event: "purchase", filter: [], window_days: 1 }],
+  };
+  const res = spawnSync(process.execPath, [script], {
+    input: JSON.stringify(body),
+    env: { ...env, PGOPTIONS: "-c TimeZone=America/New_York" },
+    encoding: "utf8",
+  });
+  assert.equal(res.status, 0, res.stderr);
+  assert.deepEqual(JSON.parse(res.stdout).metrics[0].variants[0], { id: "control", ...zero });
 });
 
 test("exits 2 for a metric kind it does not know", { skip }, () => {
