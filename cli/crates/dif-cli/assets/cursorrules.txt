@@ -1,8 +1,16 @@
 # Working with dif.sh in this repo
 
-This project uses dif.sh (https://www.dif.sh) — experimentation-as-code. Experiments live as .md files under dif/experiments/, and a Rust CLI compiles them into a typed TypeScript artifact (dif/generated/client.ts) the app imports at render time.
+This project uses dif analytics (https://www.dif.sh): analytics first, then feature flags and experiments as code. Experiments live as .md files under dif/experiments/, and a Rust CLI compiles them into a typed TypeScript artifact (dif/generated/client.ts) the app imports at render time.
 
-When asked to work on an experiment, read this file, then use the dif-author-experiment skill (and its references/) for the full workflow detail. `dif init` installs it at .claude/skills/dif-author-experiment/SKILL.md.
+Read this file first. For setup and workflow detail use the skills in .agents/skills/dif-*/ (or .claude/skills/dif-*/). `dif init` installs them.
+
+# Start with analytics
+
+dif analytics is how this repo measures what ships. Add it and read it before you touch flags or experiments.
+
+1. Add analytics. Install the site script or the SDK, plan the events and send them with dif.track(). List each event in dif/tracking-plan.yaml. Use the dif-setup-analytics skill. Run `dif site setup`, then `dif site check` and `dif events` to prove events arrive.
+2. Read results. `dif results <experiment> --json` gives lift, interval, sample size and a verdict for each metric. `dif events` shows raw events. Read results before you ramp, conclude or write a Decision.
+3. Then use flags and experiments. Everything below is about those.
 
 # Runtime install
 
@@ -23,10 +31,14 @@ dif/experiments/concluded/<YYYY-MM>-<id>.md archived; renamed by `dif conclude`
 dif/surfaces/<surface>.md                   one per surface; owns the Learnings log
 dif/audiences/<attr>.ts                     one resolver per declared audience attribute
 dif/config.yaml                             project config (audience attrs, bucketing, events)
+dif/tracking-plan.yaml                      the events the app sends
+dif/metrics/<id>.yaml                       metric definitions experiments refer to
+dif/goals.yaml                              targets for metrics
+dif/observations/<YYYY-MM-DD>-<slug>.md    dated notes on what the data showed
 dif/generated/                              gitignored; output of `dif build`
 dif/context.json                            agent-facing summary of active experiments
 
-# The eight verbs
+# The verbs
 
 dif init                                  scaffold the convention (once per repo)
 dif connect --key <dif_pk_...>            optional: write a dif analytics publishable key into dif/config.yaml
@@ -34,6 +46,7 @@ dif connect --key <dif_pk_...>            optional: write a dif analytics publis
 dif new <id> --surface <name>             draft dif/experiments/active/<id>.md
 dif validate                              schema, weights, audience, exclusion checks
 dif build                                 compile to dif/generated/client.ts + dif/context.json
+dif results <experiment> [--json]         read lift, interval, sample size and verdict from dif analytics
 dif qa --user <id>                        trace a user's assignment chain
 dif conclude <id> --decision "<text>"     one step: archive + fill Decision + append surface Learning
 dif scaffold-audiences                    write the starter audience resolvers (locale, device_type)
@@ -73,13 +86,13 @@ Bad: "Inconclusive."
 
 # Where to go deeper
 
-Skills, by name. `dif init` installs them under .claude/skills/<name>/; a plugin install provides them under the same names.
+Skills, by name. `dif init` installs them under .agents/skills/<name>/ and .claude/skills/<name>/; a plugin install provides them under the same names.
 
+dif-setup-analytics        install analytics, plan and add events, check they arrive
 dif-author-experiment      full authoring workflow + references
 dif-conclude-experiment    get dif analytics results, check the verdict, write the Decision
 dif-triage-experiments     act on every experiment the dif analytics overview flags (ramp, turn off, conclude)
 dif-connect-cloud          sign in to dif analytics, link or create the project, write its key
 dif-generate-surfaces      for fresh repos: propose the initial set of surfaces from app context
-dif-setup-analytics        install analytics, plan and add events, check they arrive
 https://www.dif.sh/docs/mcp/   connect dif analytics with a read token, over MCP or as DIF_TOKEN for REST
 https://www.dif.sh/docs/       full documentation
