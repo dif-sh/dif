@@ -44,6 +44,14 @@ pub enum Props {
 }
 
 impl Props {
+    /// True when `name` is one of the properties.
+    pub fn contains(&self, name: &str) -> bool {
+        match self {
+            Props::Names(names) => names.iter().any(|n| n == name),
+            Props::Typed(map) => map.contains_key(name),
+        }
+    }
+
     /// True when the event has no properties.
     pub fn is_empty(&self) -> bool {
         match self {

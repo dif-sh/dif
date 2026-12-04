@@ -95,6 +95,19 @@ pub struct Metrics {
     pub guardrails: Vec<String>,
 }
 
+impl Metrics {
+    /// Primary, then guardrails in file order. Each id once.
+    pub fn ids(&self) -> Vec<&str> {
+        let mut ids: Vec<&str> = Vec::new();
+        for id in std::iter::once(&self.primary).chain(&self.guardrails) {
+            if !ids.contains(&id.as_str()) {
+                ids.push(id);
+            }
+        }
+        ids
+    }
+}
+
 /// A surface — a logical area of the product, with its own learning log.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Surface {

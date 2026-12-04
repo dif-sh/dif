@@ -20,6 +20,15 @@ pub const GITIGNORE_FILE: &str = "dif/.gitignore";
 /// Optional tracking plan (`dif/tracking-plan.yaml`).
 pub const TRACKING_PLAN_FILE: &str = "dif/tracking-plan.yaml";
 
+/// Metric definitions (`dif/metrics`). One `<id>.yaml` per metric.
+pub const METRICS_DIR: &str = "dif/metrics";
+
+/// Optional goals file (`dif/goals.yaml`).
+pub const GOALS_FILE: &str = "dif/goals.yaml";
+
+/// Dated notes (`dif/observations`). One `<YYYY-MM-DD>-<slug>.md` each.
+pub const OBSERVATIONS_DIR: &str = "dif/observations";
+
 /// Audience resolver directory (`dif/audiences`). Each declared
 /// `audience_attributes` entry pairs with a `<name>.ts` file here.
 pub const AUDIENCES_DIR: &str = "dif/audiences";

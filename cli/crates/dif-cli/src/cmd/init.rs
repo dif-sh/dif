@@ -404,6 +404,8 @@ fn run_in(cwd: &Path, args: Args, mode: EventsMode, json: bool) -> Result<ExitCo
         cwd.join(paths::SURFACES_DIR),
         cwd.join(paths::AUDIENCES_DIR),
         cwd.join(paths::GENERATED_DIR),
+        cwd.join(paths::METRICS_DIR),
+        cwd.join(paths::OBSERVATIONS_DIR),
     ];
     if mode == EventsMode::Custom {
         dirs.push(cwd.join(paths::EVENTS_DIR));
@@ -815,6 +817,8 @@ fn created_paths(surface: &str, sel: AgentSelection, mode: EventsMode) -> Vec<St
         paths::SURFACES_DIR.into(),
         paths::AUDIENCES_DIR.into(),
         paths::GENERATED_DIR.into(),
+        paths::METRICS_DIR.into(),
+        paths::OBSERVATIONS_DIR.into(),
         paths::CONFIG_FILE.into(),
         paths::GITIGNORE_FILE.into(),
         format!("{}/{surface}.md", paths::SURFACES_DIR),
@@ -2323,7 +2327,8 @@ mod tests {
     fn validation_errors_doc_lists_every_real_code() {
         let codes = [
             "E001", "E003", "E004", "E005", "E006", "E007", "E008", "E009", "E010", "E011", "E012",
-            "E013", "W001", "W002", "W003", "W004", "W005", "W006",
+            "E013", "E014", "E015", "E016", "E017", "E018", "E019", "E020", "E021", "W001", "W002",
+            "W003", "W004", "W005", "W006", "W007", "W008", "W009",
         ];
         for code in codes {
             assert!(

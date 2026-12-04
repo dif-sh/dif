@@ -359,6 +359,9 @@ mod tests {
             audiences: vec![],
             call_sites: vec![],
             tracking_plan: None,
+            metrics: vec![],
+            goals: None,
+            observations: vec![],
             parse_errors: vec![],
         }
     }

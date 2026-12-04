@@ -12,6 +12,7 @@
 //! every other check is meaningless.
 
 use crate::{
+    analytics::{self, Goals, ParsedMetric, ParsedObservation},
     audience_files::{self, AudienceFile},
     config::Config,
     diag::Diagnostic,
@@ -47,6 +48,12 @@ pub struct Workspace {
     pub call_sites: Vec<CallSite>,
     /// Decoded `dif/tracking-plan.yaml`. `None` when absent or unparseable.
     pub tracking_plan: Option<TrackingPlan>,
+    /// Every `dif/metrics/*.yaml` file, valid or not.
+    pub metrics: Vec<ParsedMetric>,
+    /// Decoded `dif/goals.yaml`. `None` when absent or unparseable.
+    pub goals: Option<Goals>,
+    /// Valid `dif/observations/*.md` files.
+    pub observations: Vec<ParsedObservation>,
     /// Diagnostics from files that failed to parse. Collected, not raised, so
     /// `validate` can report them in one pass alongside other checks.
     pub parse_errors: Vec<Diagnostic>,
@@ -83,16 +90,16 @@ pub enum WorkspaceError {
 
 impl Workspace {
     /// Primary and guardrail metrics of draft and active experiments.
-    pub fn live_metrics(&self) -> impl Iterator<Item = (&ParsedExperiment, &String)> {
+    pub fn live_metrics(&self) -> impl Iterator<Item = (&ParsedExperiment, &str)> {
         self.active
             .iter()
             .filter(|p| matches!(p.spec.status, Status::Draft | Status::Active))
-            .flat_map(|p| {
-                let metrics = &p.spec.metrics;
-                std::iter::once(&metrics.primary)
-                    .chain(metrics.guardrails.iter())
-                    .map(move |name| (p, name))
-            })
+            .flat_map(|p| p.spec.metrics.ids().into_iter().map(move |id| (p, id)))
+    }
+
+    /// The `dif/metrics/<id>.yaml` file, when it exists.
+    pub fn metric(&self, id: &str) -> Option<&ParsedMetric> {
+        self.metrics.iter().find(|m| m.id == id)
     }
 
     /// Walk up from `start` looking for `dif/config.yaml`, then load
@@ -122,6 +129,12 @@ impl Workspace {
 
         let (tracking_plan, plan_diags) = tracking_plan::load(&root);
         parse_errors.extend(plan_diags);
+        let (metrics, metric_diags) = analytics::load_metrics(&root);
+        parse_errors.extend(metric_diags);
+        let (goals, goal_diags) = analytics::load_goals(&root);
+        parse_errors.extend(goal_diags);
+        let (observations, observation_diags) = analytics::load_observations(&root);
+        parse_errors.extend(observation_diags);
 
         Ok(Workspace {
             root,
@@ -132,6 +145,9 @@ impl Workspace {
             audiences,
             call_sites: Vec::new(),
             tracking_plan,
+            metrics,
+            goals,
+            observations,
             parse_errors,
         })
     }

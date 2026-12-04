@@ -205,10 +205,10 @@ fn render_tracked_events(plan: &TrackingPlan, workspace: &Workspace) -> String {
         out.push_str(&format!("    \"{}\": {props};\n", js_escape(&event.name)));
     }
     // W006 allows live metrics that the plan cannot hold.
-    let mut unplanned: Vec<&String> = workspace
+    let mut unplanned: Vec<&str> = workspace
         .live_metrics()
         .map(|(_, name)| name)
-        .filter(|name| !plan.contains(name))
+        .filter(|name| !plan.contains(name) && workspace.metric(name).is_none())
         .collect();
     unplanned.sort();
     unplanned.dedup();
@@ -545,6 +545,9 @@ mod tests {
             audiences,
             call_sites: vec![],
             tracking_plan: None,
+            metrics: vec![],
+            goals: None,
+            observations: vec![],
             parse_errors: vec![],
         }
     }
