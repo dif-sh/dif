@@ -442,8 +442,11 @@ fn agent_rows(sel: AgentSelection, already_initialized: bool) -> Vec<(&'static s
             rows.push((".claude/skills/", skills_hint()));
         }
     }
-    if sel.general {
+    if sel.general || sel.codex {
         rows.push(("AGENTS.md", "dif block merged".into()));
+    }
+    if sel.agents_skills() && !already_initialized {
+        rows.push((".agents/skills/", skills_hint()));
     }
     if sel.cursor && !already_initialized {
         rows.push((CURSOR_MDC_PATH, "Cursor rule".into()));

@@ -15,6 +15,11 @@
 // `repo_cursor_rule_matches_template` in cli/crates/dif-cli/src/cmd/init.rs
 // pins the same file against the compiled template.
 //
+// The same skills reach Codex, Cursor and Copilot through `.agents/skills/`
+// (written by `dif init` from the same embedded files). --check also fails if
+// an orientation file (AGENTS.md, CLAUDE.md, the Cursor rule text) names a
+// skill that does not exist, or leaves one out.
+//
 // Usage:
 //   node scripts/sync-skills.mjs          copy assets → skills/ and rules/
 //   node scripts/sync-skills.mjs --check  exit 1 if either has drifted (CI)
@@ -91,7 +96,22 @@ if (!check) {
   writeFileSync(rulePath, expectedRule);
 }
 
+// --- orientation files name every skill ---------------------------------------
+const assetsDir = join(root, "cli", "crates", "dif-cli", "assets");
+const nameDrift = [];
+for (const file of ["AGENTS.md", "CLAUDE.md", "cursorrules.txt"]) {
+  const text = readFileSync(join(assetsDir, file), "utf8");
+  const named = new Set(text.match(/\bdif-(?:[a-z]+-)+[a-z]+\b/g) ?? []);
+  for (const skill of skills) if (!named.has(skill)) nameDrift.push(`${file} does not name ${skill}`);
+  for (const name of named) if (!skills.includes(name)) nameDrift.push(`${file} names unknown skill ${name}`);
+}
+
 if (check) {
+  if (nameDrift.length > 0) {
+    console.error("orientation files and skills disagree:");
+    for (const line of nameDrift) console.error(`  ${line}`);
+    process.exit(1);
+  }
   if (drift.length > 0) {
     console.error("skills/ is out of sync with cli/crates/dif-cli/assets/claude/skills/:");
     for (const line of drift) console.error(`  ${line}`);

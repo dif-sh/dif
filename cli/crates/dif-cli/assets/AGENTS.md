@@ -1,8 +1,16 @@
 # Working with dif.sh in this repo
 
-This project uses [dif.sh](https://dif.sh) — experimentation-as-code. Experiments live as `.md` files under `dif/experiments/`, and a Rust CLI compiles them into a typed TypeScript artifact (`dif/generated/client.ts`) the app imports at render time.
+This project uses dif analytics ([dif.sh](https://dif.sh)): analytics first, then feature flags and experiments as code. Experiments live as `.md` files under `dif/experiments/`, and a Rust CLI compiles them into a typed TypeScript artifact (`dif/generated/client.ts`) the app imports at render time.
 
-If you're an agent dropped into this repo to work on experiments, read this file first. The `.claude/skills/dif-*` directories contain deeper workflow detail in Claude Code's skill format; the content there is also useful reading even if you're not Claude.
+If you're an agent dropped into this repo to work on experiments, read this file first. The `.agents/skills/dif-*` directories (Codex, Cursor and Copilot read them) hold deeper workflow detail. `.claude/skills/dif-*` holds the same skills for Claude Code.
+
+## Start with analytics
+
+dif analytics is how this repo measures what ships. Add it and read it before you touch flags or experiments.
+
+1. **Add analytics.** Install the site script or the SDK, plan the events and send them with `dif.track()`. List each event in `dif/tracking-plan.yaml`. Use the `dif-setup-analytics` workflow in `.agents/skills/dif-setup-analytics/`. Run `dif site setup`, then `dif site check` and `dif events` to prove events arrive.
+2. **Read results.** `dif results <experiment> --json` gives lift, interval, sample size and a verdict for each metric. `dif events` shows raw events. Read results before you ramp, conclude or write a Decision.
+3. **Then use flags and experiments.** Everything below is about those.
 
 ## Runtime install
 
@@ -26,6 +34,10 @@ dif/experiments/concluded/<YYYY-MM>-<id>.md archived; renamed by `dif conclude`
 dif/surfaces/<surface>.md                   one per surface; owns the Learnings log
 dif/audiences/<attr>.ts                     one resolver per declared audience attribute
 dif/config.yaml                             project config (audience attrs, bucketing, events)
+dif/tracking-plan.yaml                      the events the app sends
+dif/metrics/<id>.yaml                       metric definitions experiments refer to
+dif/goals.yaml                              targets for metrics
+dif/observations/<YYYY-MM-DD>-<slug>.md    dated notes on what the data showed
 dif/generated/                              gitignored; output of `dif build`
 dif/context.json                            agent-facing summary of active experiments
 ```
@@ -39,6 +51,7 @@ dif/context.json                            agent-facing summary of active exper
 | `dif new <id> --surface <name>` | Draft `dif/experiments/active/<id>.md`. Embeds the surface's last 3 learnings as an HTML comment in the Brief. |
 | `dif validate` | Schema, weights, audience, exclusion checks. Exit 1 on any error. |
 | `dif build` | Compile to `dif/generated/client.ts` + `dif/context.json`. Runs validate first. |
+| `dif results <experiment> [--json]` | Read lift, interval, sample size and verdict from dif analytics. |
 | `dif qa --user <id>` | Trace a user's assignment chain (debugging). |
 | `dif conclude <id> --decision "<text>"` | One step: move to `concluded/`, fill the Decision block, append one line to the surface's Learnings log. |
 | `dif site setup` | Turn on site analytics for an environment and allow origins. The `dif-setup-analytics` skill runs this flow. |
@@ -63,12 +76,23 @@ Plus `dif scaffold-audiences` to pull in starter audience resolvers into an exis
 - **E011** — `dif/tracking-plan.yaml` invalid YAML or schema.
 - **E012** — Bad event name in the tracking plan (empty, over 128 bytes, leading `$`, whitespace or control characters).
 - **E013** — Duplicate event name in the tracking plan.
+- **E014** — Metric file `dif/metrics/<id>.yaml` does not parse.
+- **E015** — Metric id breaks the id rule or is not the file name.
+- **E016** — Metric key does not fit its kind, or a value is out of range.
+- **E017** — Experiment metric has no `dif/metrics/<id>.yaml`, and other metric files exist.
+- **E018** — `dif/goals.yaml` does not parse.
+- **E019** — Goal is not valid (id, metric, conversion metric, owner).
+- **E020** — Observation in `dif/observations/` is not valid.
+- **E021** — Observation refers to a metric, surface or experiment that does not exist.
 - **W001** — Call site references an experiment that isn't active (warning). The scan skips hidden and gitignored paths. Add more globs to `build.ignore` in `dif/config.yaml`.
 - **W002** — Audience file has no matching entry in `audience_attributes` (warning).
 - **W003** — Legacy `exposure:` block in `dif/config.yaml`, superseded by `events:` (warning).
 - **W004** — Active experiment file's `status:` isn't `active` (warning).
 - **W005** — Active experiment while `features.experiments` is false in `dif/config.yaml` (warning).
 - **W006** — Experiment metric not in `dif/tracking-plan.yaml` (warning; only when the file exists). A metric name that fails the E012 rule cannot be planned; its help says so and the warning is expected.
+- **W007** — Experiment metric has no `dif/metrics/<id>.yaml`, and no metric file exists (warning).
+- **W008** — Metric event not in `dif/tracking-plan.yaml` (warning; only when the file exists).
+- **W009** — Metric `value` or filter key not in the planned event's `props` (warning).
 
 ## Before drafting an experiment
 
@@ -86,11 +110,11 @@ Bad: `"Inconclusive."`
 
 ## Where to go deeper
 
-- `.claude/skills/dif-author-experiment/`: full authoring workflow + references (frontmatter schema, every validation error with its fix, audience grammar).
-- `.claude/skills/dif-conclude-experiment/`: get the result from dif analytics, check the verdict, and write a Decision that becomes a useful Learning.
-- `.claude/skills/dif-triage-experiments/`: review every active experiment in the dif analytics overview, then ramp, turn off or conclude the ones that need action, with one PR per experiment in autonomous mode.
-- `.claude/skills/dif-connect-cloud/`: sign the CLI in to dif analytics, link or create the project, write its publishable key, then `dif build`.
-- `.claude/skills/dif-generate-surfaces/`: for fresh repos, read the app and propose the initial set of surfaces. Useful right after `dif init`, or when `dif new --surface X` fails because X doesn't exist yet.
-- `.claude/skills/dif-setup-analytics/`: install dif site analytics or SDK page views, plan and add events, and check that they arrive.
+- `.agents/skills/dif-setup-analytics/`: install dif site analytics or SDK page views, plan and add events, and check that they arrive.
+- `.agents/skills/dif-author-experiment/`: full authoring workflow + references (frontmatter schema, every validation error with its fix, audience grammar).
+- `.agents/skills/dif-conclude-experiment/`: get the result from dif analytics, check the verdict, and write a Decision that becomes a useful Learning.
+- `.agents/skills/dif-triage-experiments/`: review every active experiment in the dif analytics overview, then ramp, turn off or conclude the ones that need action, with one PR per experiment in autonomous mode.
+- `.agents/skills/dif-connect-cloud/`: sign the CLI in to dif analytics, link or create the project, write its publishable key, then `dif build`.
+- `.agents/skills/dif-generate-surfaces/`: for fresh repos, read the app and propose the initial set of surfaces. Useful right after `dif init`, or when `dif new --surface X` fails because X doesn't exist yet.
 - https://dif.sh/docs/mcp/: connect dif analytics with a read token, over MCP or as `DIF_TOKEN` for REST. The conclude and triage skills need one of them.
 - https://dif.sh/docs: full documentation.

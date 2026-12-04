@@ -8,6 +8,7 @@
 #![deny(rust_2018_idioms)]
 #![warn(missing_docs)]
 
+pub mod analytics;
 pub mod audience;
 pub mod audience_files;
 pub mod bucket;
