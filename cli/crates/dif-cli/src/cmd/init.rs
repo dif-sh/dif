@@ -133,6 +133,8 @@ pub enum AgentTarget {
     Cursor,
     /// .github/copilot-instructions.md
     Copilot,
+    /// AGENTS.md and the `.agents/skills/dif-*` skill directories.
+    Codex,
     /// Write no agent files. Not combinable with other targets.
     None,
 }
@@ -313,6 +315,7 @@ struct AgentSelection {
     general: bool,
     cursor: bool,
     copilot: bool,
+    codex: bool,
 }
 
 impl AgentSelection {
@@ -321,13 +324,20 @@ impl AgentSelection {
         general: true,
         cursor: true,
         copilot: true,
+        codex: true,
     };
     const NONE: Self = Self {
         claude: false,
         general: false,
         cursor: false,
         copilot: false,
+        codex: false,
     };
+
+    /// Codex, Cursor and Copilot all read skills from `.agents/skills/`.
+    fn agents_skills(self) -> bool {
+        self.codex || self.cursor || self.copilot
+    }
 }
 
 /// Resolve the agent selection from the flags. Returns `Err(msg)` only for the
@@ -364,6 +374,7 @@ fn resolve_agents(
         general: values.contains(&AgentTarget::General),
         cursor: values.contains(&AgentTarget::Cursor),
         copilot: values.contains(&AgentTarget::Copilot),
+        codex: values.contains(&AgentTarget::Codex),
     })
 }
 
@@ -590,7 +601,10 @@ fn plain_files(
     // The `.claude/skills/dif-*` files are Claude-only and written verbatim, so
     // they're gated on the `claude` target alone.
     if sel.claude {
-        plain_files.extend(agent_skill_files(cwd));
+        plain_files.extend(agent_skill_files(cwd, CLAUDE_SKILLS_DIR));
+    }
+    if sel.agents_skills() {
+        plain_files.extend(agent_skill_files(cwd, AGENTS_SKILLS_DIR));
     }
     // Cursor's project rule is dif-namespaced (`.cursor/rules/dif.mdc`), so like
     // the skills it's written verbatim and collision-guarded.
@@ -736,7 +750,10 @@ fn run_agents_only(cwd: &Path, args: Args, json: bool) -> Result<ExitCode, CmdEr
 
     let mut owned: Vec<(PathBuf, String)> = Vec::new();
     if sel.claude {
-        owned.extend(agent_skill_files(cwd));
+        owned.extend(agent_skill_files(cwd, CLAUDE_SKILLS_DIR));
+    }
+    if sel.agents_skills() {
+        owned.extend(agent_skill_files(cwd, AGENTS_SKILLS_DIR));
     }
     if sel.cursor {
         owned.push((cwd.join(CURSOR_MDC_PATH), cursor_mdc()));
@@ -828,7 +845,15 @@ fn created_paths(surface: &str, sel: AgentSelection, mode: EventsMode) -> Vec<St
     if sel.claude {
         created.extend(CLAUDE_FILE_PATHS.iter().map(|s| (*s).to_string()));
     }
-    if sel.general {
+    if sel.agents_skills() {
+        created.extend(
+            CLAUDE_FILE_PATHS
+                .iter()
+                .filter_map(|p| p.strip_prefix(".claude/skills/"))
+                .map(|p| format!("{AGENTS_SKILLS_DIR}/{p}")),
+        );
+    }
+    if sel.general || sel.codex {
         created.extend(GENERAL_FILE_PATHS.iter().map(|s| (*s).to_string()));
     }
     if sel.cursor {
@@ -906,7 +931,10 @@ fn report_success(s: &Summary, json: bool, next: &[String], installed: &[&str]) 
     if sel.claude {
         println!("{check} merged dif guidance into CLAUDE.md");
     }
-    if sel.general {
+    if sel.agents_skills() {
+        println!("{check} wrote {AGENTS_SKILLS_DIR}/ (the same dif skills)");
+    }
+    if sel.general || sel.codex {
         println!("{check} merged dif guidance into AGENTS.md");
     }
     if sel.copilot {
@@ -1157,6 +1185,9 @@ const CLAUDE_SKILLS_LINE: &str = concat!(
     "dif-triage-experiments)"
 );
 
+const CLAUDE_SKILLS_DIR: &str = ".claude/skills";
+const AGENTS_SKILLS_DIR: &str = ".agents/skills";
+
 /// Path written for the `general` target: the model-agnostic AGENTS.md.
 pub(crate) const GENERAL_FILE_PATHS: &[&str] = &["AGENTS.md"];
 
@@ -1177,7 +1208,7 @@ pub(crate) const COPILOT_INSTRUCTIONS_PATH: &str = ".github/copilot-instructions
 const LEGACY_CURSORRULES_PATH: &str = ".cursorrules";
 
 /// What Cursor's agent reads to decide whether to load the rule on its own.
-const CURSOR_RULE_DESCRIPTION: &str = "Feature flags and A/B experiments in this repo are dif.sh files under dif/. Use when adding, ramping, gating, or removing a feature flag or experiment, or when editing anything under dif/.";
+const CURSOR_RULE_DESCRIPTION: &str = "dif analytics, feature flags and A/B experiments in this repo are dif.sh files under dif/. Use when adding analytics or tracking events, reading experiment results, adding, ramping, gating, or removing a feature flag or experiment, or when editing anything under dif/.";
 
 /// The Cursor project rule: MDC frontmatter over the same guidance as the
 /// legacy `.cursorrules` block. `description` with `alwaysApply: false` makes it
@@ -1287,7 +1318,7 @@ fn agent_merge_files(cwd: &Path, sel: AgentSelection) -> Vec<ManagedFile> {
             end: MD_BLOCK_END,
         });
     }
-    if sel.general {
+    if sel.general || sel.codex {
         files.push(ManagedFile {
             path: cwd.join("AGENTS.md"),
             block: format!("{md_stamp}{AGENTS_MD}"),
@@ -1322,31 +1353,16 @@ fn agent_merge_files(cwd: &Path, sel: AgentSelection) -> Vec<ManagedFile> {
     files
 }
 
-/// The dif-namespaced Claude Code skill files. These live entirely under
-/// `.claude/skills/dif-*/`, so they're written verbatim (and collision-guarded)
-/// rather than merged.
-fn agent_skill_files(cwd: &Path) -> Vec<(PathBuf, String)> {
-    let author = cwd
-        .join(".claude")
-        .join("skills")
-        .join("dif-author-experiment");
-    let conclude = cwd
-        .join(".claude")
-        .join("skills")
-        .join("dif-conclude-experiment");
-    let connect = cwd.join(".claude").join("skills").join("dif-connect-cloud");
-    let generate = cwd
-        .join(".claude")
-        .join("skills")
-        .join("dif-generate-surfaces");
-    let setup = cwd
-        .join(".claude")
-        .join("skills")
-        .join("dif-setup-analytics");
-    let triage = cwd
-        .join(".claude")
-        .join("skills")
-        .join("dif-triage-experiments");
+/// The dif-namespaced skill files under `<cwd>/<skills_dir>/dif-*/`. They are
+/// written verbatim (and collision-guarded) rather than merged.
+fn agent_skill_files(cwd: &Path, skills_dir: &str) -> Vec<(PathBuf, String)> {
+    let skill = |name: &str| cwd.join(skills_dir).join(name);
+    let author = skill("dif-author-experiment");
+    let conclude = skill("dif-conclude-experiment");
+    let connect = skill("dif-connect-cloud");
+    let generate = skill("dif-generate-surfaces");
+    let setup = skill("dif-setup-analytics");
+    let triage = skill("dif-triage-experiments");
 
     vec![
         (author.join("SKILL.md"), SKILL_AUTHOR.to_string()),
@@ -1958,6 +1974,7 @@ mod tests {
                 general: false,
                 cursor: false,
                 copilot: false,
+                codex: false,
             }
         );
         assert_eq!(
@@ -1967,6 +1984,7 @@ mod tests {
                 general: true,
                 cursor: true,
                 copilot: false,
+                codex: false,
             }
         );
         assert_eq!(
@@ -1976,6 +1994,7 @@ mod tests {
                 general: false,
                 cursor: false,
                 copilot: true,
+                codex: false,
             }
         );
     }
@@ -2121,8 +2140,40 @@ mod tests {
                 general: false,
                 cursor: false,
                 copilot: false,
+                codex: false,
             }
         );
+    }
+
+    #[test]
+    fn codex_cursor_and_copilot_get_agents_skills() {
+        for sel in [
+            AgentSelection {
+                codex: true,
+                ..AgentSelection::NONE
+            },
+            AgentSelection {
+                cursor: true,
+                ..AgentSelection::NONE
+            },
+            AgentSelection {
+                copilot: true,
+                ..AgentSelection::NONE
+            },
+        ] {
+            let paths = created_paths("home", sel, EventsMode::Cloud);
+            assert!(paths.contains(&".agents/skills/dif-setup-analytics/SKILL.md".to_string()));
+            assert!(!paths.iter().any(|p| p.starts_with(".claude/")));
+        }
+        let general = created_paths(
+            "home",
+            AgentSelection {
+                general: true,
+                ..AgentSelection::NONE
+            },
+            EventsMode::Cloud,
+        );
+        assert!(!general.iter().any(|p| p.starts_with(".agents/")));
     }
 
     #[test]
@@ -2149,6 +2200,7 @@ mod tests {
                 general: false,
                 cursor: false,
                 copilot: false,
+                codex: false,
             },
             EventsMode::Cloud,
         );
@@ -2166,6 +2218,7 @@ mod tests {
                 general: true,
                 cursor: true,
                 copilot: false,
+                codex: false,
             },
             EventsMode::Custom,
         );
@@ -2370,7 +2423,7 @@ mod tests {
     fn success_line_names_every_written_skill() {
         let root = Path::new("repo");
         let skills = root.join(".claude").join("skills");
-        for (path, _) in agent_skill_files(root) {
+        for (path, _) in agent_skill_files(root, CLAUDE_SKILLS_DIR) {
             let rel = path
                 .strip_prefix(&skills)
                 .expect("skill file under .claude/skills");
@@ -2581,8 +2634,8 @@ mod tests {
 
     /// The rule names every verb `dif --help` lists.
     #[test]
-    fn cursor_rule_lists_all_eight_verbs() {
-        assert!(CURSORRULES.contains("# The eight verbs"));
+    fn cursor_rule_lists_all_verbs() {
+        assert!(CURSORRULES.contains("# The verbs"));
         for verb in [
             "dif init",
             "dif connect",
