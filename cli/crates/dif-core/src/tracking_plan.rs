@@ -4,7 +4,7 @@
 
 use crate::{diag::Diagnostic, paths};
 use serde::{Deserialize, Serialize};
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashSet};
 use std::path::Path;
 
 const MAX_NAME_BYTES: usize = 128;
@@ -28,9 +28,47 @@ pub struct PlannedEvent {
     /// Where in the code the event fires.
     #[serde(default, rename = "where", skip_serializing_if = "Option::is_none")]
     pub location: Option<String>,
-    /// Property names sent with the event.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub props: Vec<String>,
+    /// Properties sent with the event.
+    #[serde(default, skip_serializing_if = "Props::is_empty")]
+    pub props: Props,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(untagged)]
+/// Event properties: a list of names, or a map of name to type.
+pub enum Props {
+    /// Names only. Each value can be any scalar.
+    Names(Vec<String>),
+    /// Name to value type.
+    Typed(BTreeMap<String, PropType>),
+}
+
+impl Default for Props {
+    fn default() -> Self {
+        Props::Names(Vec::new())
+    }
+}
+
+impl Props {
+    /// True when the event has no properties.
+    pub fn is_empty(&self) -> bool {
+        match self {
+            Props::Names(names) => names.is_empty(),
+            Props::Typed(map) => map.is_empty(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(rename_all = "lowercase")]
+/// Value type of one property.
+pub enum PropType {
+    /// Text.
+    String,
+    /// Number.
+    Number,
+    /// `true` or `false`.
+    Boolean,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
@@ -176,9 +214,32 @@ mod tests {
         assert_eq!(plan.events.len(), 2);
         assert_eq!(plan.events[0].kind, EventKind::Product);
         assert_eq!(plan.events[0].location.as_deref(), Some("src/signup.ts"));
-        assert_eq!(plan.events[0].props, vec!["plan"]);
+        assert_eq!(plan.events[0].props, Props::Names(vec!["plan".into()]));
         assert_eq!(plan.events[1].kind, EventKind::Marketing);
         assert!(plan.events[1].location.is_none());
+    }
+
+    #[test]
+    fn parses_typed_props() {
+        let (plan, diags) = run(Some(
+            "events:\n  - name: signup\n    kind: product\n    props:\n      plan: string\n      seats: number\n      trial: boolean\n",
+        ));
+        assert!(diags.is_empty());
+        let Props::Typed(props) = &plan.unwrap().events[0].props else {
+            panic!("expected typed props");
+        };
+        assert_eq!(props["plan"], PropType::String);
+        assert_eq!(props["seats"], PropType::Number);
+        assert_eq!(props["trial"], PropType::Boolean);
+    }
+
+    #[test]
+    fn unknown_prop_type_is_e011() {
+        let (plan, diags) = run(Some(
+            "events:\n  - name: a\n    kind: product\n    props:\n      plan: text\n",
+        ));
+        assert!(plan.is_none());
+        assert_eq!(codes(&diags), ["E011"]);
     }
 
     #[test]

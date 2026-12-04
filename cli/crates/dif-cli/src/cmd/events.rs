@@ -161,7 +161,7 @@ fn print_human(value: &Value, plan: bool) {
 mod tests {
     use super::*;
     use crate::cloud::fake_server::FakeServer;
-    use dif_core::tracking_plan::{EventKind, PlannedEvent};
+    use dif_core::tracking_plan::{EventKind, PlannedEvent, Props};
 
     fn plan(names: &[&str]) -> TrackingPlan {
         TrackingPlan {
@@ -171,7 +171,7 @@ mod tests {
                     name: n.to_string(),
                     kind: EventKind::Product,
                     location: None,
-                    props: vec![],
+                    props: Props::default(),
                 })
                 .collect(),
         }
