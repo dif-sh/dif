@@ -324,6 +324,7 @@ dependencies = [
  "cliclack",
  "console",
  "dif-core",
+ "dif-stats",
  "miette",
  "regex",
  "serde",

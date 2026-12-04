@@ -33,6 +33,9 @@ pub struct Config {
     /// Compile-time settings.
     #[serde(default)]
     pub build: BuildConfig,
+    /// Where `dif results` reads numbers. Raw, so a bad block is E022.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub data_source: Option<serde_yaml::Value>,
 }
 
 impl Config {
@@ -46,6 +49,101 @@ impl Config {
     pub fn features(&self) -> Features {
         self.features.unwrap_or_default()
     }
+
+    /// The resolved `data_source`. No block means hosted.
+    pub fn data_source(&self) -> Result<DataSource, String> {
+        let Some(raw) = &self.data_source else {
+            return Ok(DataSource::Hosted);
+        };
+        let raw: RawDataSource =
+            serde_yaml::from_value(raw.clone()).map_err(|e| format!("data_source: {e}"))?;
+        let only = |allowed: &[&str]| -> Result<(), String> {
+            let given = [
+                ("url", raw.url.is_some()),
+                ("command", raw.command.is_some()),
+                ("timeout_seconds", raw.timeout_seconds.is_some()),
+            ];
+            match given.iter().find(|(k, set)| *set && !allowed.contains(k)) {
+                Some((k, _)) => Err(format!(
+                    "data_source: `{k}` does not belong to `{}`",
+                    raw.kind
+                )),
+                None => Ok(()),
+            }
+        };
+        match raw.kind.as_str() {
+            "hosted" => only(&[]).map(|_| DataSource::Hosted),
+            "dif-db" => {
+                only(&["url"])?;
+                let url = raw.url.clone().ok_or("data_source: `dif-db` needs `url`")?;
+                if !is_base_url(&url) {
+                    return Err(format!(
+                        "data_source: `url` {url:?} is not an http(s) base URL with no query or fragment"
+                    ));
+                }
+                Ok(DataSource::DifDb { url })
+            }
+            "connector" => {
+                only(&["command", "timeout_seconds"])?;
+                let command = raw.command.clone().unwrap_or_default();
+                if command.is_empty() {
+                    return Err("data_source: `connector` needs a `command` list".into());
+                }
+                let timeout_seconds = raw.timeout_seconds.unwrap_or(120);
+                if !(1..=3600).contains(&timeout_seconds) {
+                    return Err("data_source: `timeout_seconds` must be 1 to 3600".into());
+                }
+                Ok(DataSource::Connector {
+                    command,
+                    timeout_seconds: timeout_seconds as u64,
+                })
+            }
+            other => Err(format!(
+                "data_source: unknown type {other:?}; use hosted, dif-db or connector"
+            )),
+        }
+    }
+}
+
+/// Where `dif results` reads per-variant numbers.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum DataSource {
+    /// dif analytics, with the CLI login.
+    Hosted,
+    /// A self-hosted dif-db.
+    DifDb {
+        /// Base URL.
+        url: String,
+    },
+    /// A `dif-connector/1` program.
+    Connector {
+        /// Program and arguments.
+        command: Vec<String>,
+        /// The CLI kills the program after this.
+        timeout_seconds: u64,
+    },
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RawDataSource {
+    #[serde(rename = "type")]
+    kind: String,
+    url: Option<String>,
+    command: Option<Vec<String>>,
+    timeout_seconds: Option<i64>,
+}
+
+fn is_base_url(url: &str) -> bool {
+    let rest = url
+        .strip_prefix("https://")
+        .or_else(|| url.strip_prefix("http://"));
+    rest.is_some_and(|r| {
+        !r.is_empty()
+            && !r.starts_with('/')
+            && !r.contains(['?', '#'])
+            && !r.contains(char::is_whitespace)
+    })
 }
 
 /// One kind of project, as `dif init --project-type` records it.
@@ -304,6 +402,68 @@ mod tests {
             config.project_type,
             Some(vec!["marketing".into(), "app".into(), "ecommerce".into()])
         );
+    }
+
+    fn source(block: &str) -> Result<DataSource, String> {
+        let yaml = format!("project: p\ndefault_surface: home\n{block}");
+        serde_yaml::from_str::<Config>(&yaml).unwrap().data_source()
+    }
+
+    #[test]
+    fn data_source_defaults_to_hosted() {
+        assert_eq!(source(""), Ok(DataSource::Hosted));
+        assert_eq!(
+            source("data_source:\n  type: hosted\n"),
+            Ok(DataSource::Hosted)
+        );
+    }
+
+    #[test]
+    fn data_source_reads_dif_db_and_connector() {
+        assert_eq!(
+            source("data_source:\n  type: dif-db\n  url: https://db.example.com\n"),
+            Ok(DataSource::DifDb {
+                url: "https://db.example.com".into()
+            })
+        );
+        assert_eq!(
+            source("data_source:\n  type: connector\n  command: [python3, c.py]\n"),
+            Ok(DataSource::Connector {
+                command: vec!["python3".into(), "c.py".into()],
+                timeout_seconds: 120,
+            })
+        );
+        assert_eq!(
+            source("data_source:\n  type: connector\n  command: [c]\n  timeout_seconds: 5\n"),
+            Ok(DataSource::Connector {
+                command: vec!["c".into()],
+                timeout_seconds: 5,
+            })
+        );
+    }
+
+    #[test]
+    fn data_source_refuses_bad_blocks() {
+        for block in [
+            "data_source:\n  type: warehouse\n",
+            "data_source:\n  url: https://x.dev\n",
+            "data_source:\n  type: dif-db\n",
+            "data_source:\n  type: dif-db\n  url: ftp://x.dev\n",
+            "data_source:\n  type: dif-db\n  url: https://x.dev/?a=1\n",
+            "data_source:\n  type: dif-db\n  url: https://x.dev/#a\n",
+            "data_source:\n  type: dif-db\n  url: https://\n",
+            "data_source:\n  type: dif-db\n  url: https://x.dev\n  command: [c]\n",
+            "data_source:\n  type: hosted\n  url: https://x.dev\n",
+            "data_source:\n  type: connector\n",
+            "data_source:\n  type: connector\n  command: []\n",
+            "data_source:\n  type: connector\n  command: [c]\n  timeout_seconds: 0\n",
+            "data_source:\n  type: connector\n  command: [c]\n  timeout_seconds: 3601\n",
+            "data_source:\n  type: connector\n  command: [c]\n  url: https://x.dev\n",
+            "data_source:\n  type: hosted\n  extra: 1\n",
+            "data_source: hosted\n",
+        ] {
+            assert!(source(block).is_err(), "{block}");
+        }
     }
 
     #[test]
