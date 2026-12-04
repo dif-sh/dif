@@ -55,6 +55,23 @@ jobs:
       - name: test
         run: cargo test --workspace
 
+  stats-wasm:
+    name: dif-stats (wasm32)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: cli
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: cli
+      - name: build
+        run: cargo build -p dif-stats-wasm --release --locked --target wasm32-unknown-unknown
+
   sdk:
     name: sdk (node ${{ matrix.node }})
     runs-on: ubuntu-latest

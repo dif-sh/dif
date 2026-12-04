@@ -1,0 +1,32 @@
+{
+  "name": "@dif.sh/stats",
+  "version": "0.1.0",
+  "description": "Experiment statistics for dif analytics: the dif-stats crate as WebAssembly.",
+  "license": "MIT OR Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/dif-sh/dif.git",
+    "directory": "cli/crates/dif-stats-wasm"
+  },
+  "homepage": "https://www.dif.sh",
+  "type": "module",
+  "main": "./index.js",
+  "types": "./index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "default": "./index.js"
+    }
+  },
+  "files": [
+    "index.js",
+    "index.d.ts",
+    "dif_stats.js",
+    "dif_stats.d.ts",
+    "dif_stats_bg.wasm",
+    "dif_stats_bg.wasm.d.ts",
+    "LICENSE-MIT",
+    "LICENSE-APACHE"
+  ],
+  "sideEffects": true
+}

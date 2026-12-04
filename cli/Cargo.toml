@@ -4,6 +4,7 @@ members = [
     "crates/dif-core",
     "crates/dif-cli",
     "crates/dif-stats",
+    "crates/dif-stats-wasm",
 ]
 
 [workspace.package]

@@ -17,3 +17,6 @@ cli/packages/cli/bin/dif.exe
 dist/build/
 
 .DS_Store
+
+# dif-stats WebAssembly package (scripts/build-stats-wasm.sh)
+cli/crates/dif-stats-wasm/pkg/

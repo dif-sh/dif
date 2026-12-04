@@ -22,12 +22,16 @@ pub struct Arm<'a> {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(rename_all = "snake_case"))]
 pub enum Role {
     Primary,
     Guardrail,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(rename_all = "snake_case"))]
 pub enum Direction {
     Increase,
     Decrease,
@@ -47,6 +51,26 @@ pub enum Values<'a> {
         moments: &'a [Moments],
         with_value: &'a [u64],
     },
+    /// The arms and comparisons that a store computed.
+    Answer {
+        /// Whether the metric is a mean or a ratio.
+        value_kind: bool,
+        arms: &'a [ArmAnswer],
+        comparisons: &'a [Comparison],
+    },
+}
+
+/// One arm of a metric that a store computed.
+#[derive(Clone, Copy, Debug, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+pub struct ArmAnswer {
+    pub users: u64,
+    /// A ratio metric gives its ratio here.
+    pub mean: Option<f64>,
+    /// Per user.
+    pub variance: Option<f64>,
+    /// For a value metric only.
+    pub with_value: u64,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -61,6 +85,7 @@ pub struct Metric<'a> {
 
 /// One treatment against control, in percent of control.
 #[derive(Clone, Copy, Debug, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Lift {
     pub lift: f64,
     pub ci95: (f64, f64),
@@ -98,6 +123,7 @@ pub fn lift(c: &Comparison) -> Option<Lift> {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct ArmTotals {
     pub arm: usize,
     pub exposures: u64,
@@ -108,6 +134,7 @@ pub struct ArmTotals {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct ArmLift {
     pub arm: usize,
     pub lift: f64,
@@ -122,6 +149,8 @@ pub struct ArmLift {
 }
 
 #[derive(Clone, Debug, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(rename_all = "snake_case"))]
 pub enum Status {
     Analyzed,
     NotAnalyzed(String),
@@ -129,6 +158,7 @@ pub enum Status {
 }
 
 #[derive(Clone, Debug, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct MetricAnalysis {
     pub metric: String,
     pub role: Role,
@@ -143,6 +173,7 @@ pub struct MetricAnalysis {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct ArmCounts {
     pub exposures: u64,
     /// Of the primary metric.
@@ -152,6 +183,7 @@ pub struct ArmCounts {
 }
 
 #[derive(Clone, Debug, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Analysis {
     /// One for each arm, in arm order.
     pub arms: Vec<ArmCounts>,
@@ -233,6 +265,28 @@ fn compute(values: &Values) -> Computed {
                 totals: totals(users, with_value.to_vec(), Some(&stats)),
                 stats,
                 comparisons: out.comparisons,
+            }
+        }
+        Values::Answer {
+            value_kind,
+            arms,
+            comparisons,
+        } => {
+            let stats: Vec<_> = arms.iter().map(|a| (a.mean, a.variance)).collect();
+            let users = arms.iter().map(|a| a.users).collect();
+            let conversions = arms
+                .iter()
+                .map(|a| match a.mean {
+                    _ if value_kind => a.with_value,
+                    Some(m) => round_half_up(m * a.users as f64) as u64,
+                    None => 0,
+                })
+                .collect();
+            Computed {
+                value_kind,
+                totals: totals(users, conversions, value_kind.then_some(&stats)),
+                stats,
+                comparisons: comparisons.to_vec(),
             }
         }
         Values::Ratio {
