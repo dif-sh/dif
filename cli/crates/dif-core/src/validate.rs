@@ -417,30 +417,24 @@ pub fn untracked_metrics(workspace: &Workspace, report: &mut Report) {
     let Some(plan) = &workspace.tracking_plan else {
         return;
     };
-    for parsed in &workspace.active {
-        if !matches!(parsed.spec.status, Status::Draft | Status::Active) {
+    for (parsed, name) in workspace.live_metrics() {
+        if plan.contains(name) {
             continue;
         }
-        let metrics = &parsed.spec.metrics;
-        for name in std::iter::once(&metrics.primary).chain(metrics.guardrails.iter()) {
-            if plan.contains(name) {
-                continue;
-            }
-            let help = match crate::tracking_plan::name_problem(name) {
-                // The plan refuses this name, so the warning stays.
-                Some((problem, _)) => format!(
-                    "This name {problem}, so it cannot go in dif/tracking-plan.yaml. Expect this warning while the experiment uses this name."
-                ),
-                None => "Add it to dif/tracking-plan.yaml with the dif.track() call that sends it, or fix the spelling. The name must match exactly.".to_string(),
-            };
-            report.warnings.push(simple_error(
-                "W006",
-                format!("metric `{name}` is not in dif/tracking-plan.yaml"),
-                parsed,
-                workspace,
-                Some(&help),
-            ));
-        }
+        let help = match crate::tracking_plan::name_problem(name) {
+            // The plan refuses this name, so the warning stays.
+            Some((problem, _)) => format!(
+                "This name {problem}, so it cannot go in dif/tracking-plan.yaml. Expect this warning while the experiment uses this name."
+            ),
+            None => "Add it to dif/tracking-plan.yaml with the dif.track() call that sends it, or fix the spelling. The name must match exactly.".to_string(),
+        };
+        report.warnings.push(simple_error(
+            "W006",
+            format!("metric `{name}` is not in dif/tracking-plan.yaml"),
+            parsed,
+            workspace,
+            Some(&help),
+        ));
     }
 }
 

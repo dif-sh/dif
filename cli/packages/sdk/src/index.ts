@@ -22,7 +22,7 @@ import { __resetVisitor } from "./visitor.js";
 import { startPageViews, __resetPageViews } from "./page-views.js";
 import { __tapElements, setElementSink } from "./elements.js";
 import { __resetBatchState } from "./sinks/batch.js";
-import type { DifConfig, DifProps, TrackOptions, TrackedEventName } from "./types.js";
+import type { DifConfig, DifProps, TrackName, TrackOptions } from "./types.js";
 
 /** Public type of the `dif` export. Function call signature + method bag. */
 export interface DifFn {
@@ -30,7 +30,7 @@ export interface DifFn {
   /** Initialize the SDK. Call once at app boot. */
   init(config: DifInitConfig): void;
   /** Fire a metric event. A tracking plan limits the names and props. */
-  track<N extends TrackedEventName>(metric: N, opts?: TrackOptions<N>): void;
+  track<N extends string>(metric: TrackName<N>, opts?: TrackOptions<N>): void;
   /** Send one page view. */
   page(opts?: PageOptions): void;
   /**
@@ -135,6 +135,7 @@ export type {
   PageEvent,
   Sink,
   TrackedEventName,
+  TrackName,
   TrackedEvents,
   TrackOptions,
   TrackProps,

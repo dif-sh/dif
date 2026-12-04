@@ -28,25 +28,19 @@ pub struct PlannedEvent {
     /// Where in the code the event fires.
     #[serde(default, rename = "where", skip_serializing_if = "Option::is_none")]
     pub location: Option<String>,
-    /// Properties sent with the event.
-    #[serde(default, skip_serializing_if = "Props::is_empty")]
-    pub props: Props,
+    /// Properties sent with the event. `None` leaves them untyped.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub props: Option<Props>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(untagged)]
 /// Event properties: a list of names, or a map of name to type.
 pub enum Props {
-    /// Names only. Each value can be any scalar.
+    /// Names only. The props are not typed.
     Names(Vec<String>),
     /// Name to value type.
     Typed(BTreeMap<String, PropType>),
-}
-
-impl Default for Props {
-    fn default() -> Self {
-        Props::Names(Vec::new())
-    }
 }
 
 impl Props {
@@ -214,7 +208,11 @@ mod tests {
         assert_eq!(plan.events.len(), 2);
         assert_eq!(plan.events[0].kind, EventKind::Product);
         assert_eq!(plan.events[0].location.as_deref(), Some("src/signup.ts"));
-        assert_eq!(plan.events[0].props, Props::Names(vec!["plan".into()]));
+        assert_eq!(
+            plan.events[0].props,
+            Some(Props::Names(vec!["plan".into()]))
+        );
+        assert!(plan.events[1].props.is_none());
         assert_eq!(plan.events[1].kind, EventKind::Marketing);
         assert!(plan.events[1].location.is_none());
     }
@@ -225,7 +223,7 @@ mod tests {
             "events:\n  - name: signup\n    kind: product\n    props:\n      plan: string\n      seats: number\n      trial: boolean\n",
         ));
         assert!(diags.is_empty());
-        let Props::Typed(props) = &plan.unwrap().events[0].props else {
+        let Some(Props::Typed(props)) = &plan.unwrap().events[0].props else {
             panic!("expected typed props");
         };
         assert_eq!(props["plan"], PropType::String);
