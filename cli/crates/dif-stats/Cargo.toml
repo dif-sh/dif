@@ -11,8 +11,12 @@ rust-version.workspace = true
 readme = "README.md"
 description = "Experiment statistics for dif analytics: lift, interval, sample size, sample ratio check and verdict from per-variant counts and sums."
 
+[features]
+serde = ["dep:serde"]
+
 [dependencies]
 libm = "0.2"
+serde = { workspace = true, optional = true }
 
 [dev-dependencies]
 serde_json = { workspace = true }

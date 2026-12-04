@@ -30,6 +30,8 @@ assert!(lift.significant && (lift.lift - 15.0).abs() < 1e-9);
 
 The crate has one dependency (`libm`) and builds for `wasm32-unknown-unknown`.
 
+The `serde` feature adds `Serialize` and `Deserialize` to the result types. `../dif-stats-wasm` is the build for JavaScript.
+
 ## Test vectors
 
 `tests/vectors/*.json` hold inputs and expected outputs. Each file names the implementation that gave its expected values. Other implementations can run the same files.

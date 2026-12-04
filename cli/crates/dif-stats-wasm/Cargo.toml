@@ -1,0 +1,20 @@
+[package]
+name = "dif-stats-wasm"
+version = "0.1.0"
+edition.workspace = true
+license = "MIT OR Apache-2.0"
+repository.workspace = true
+homepage.workspace = true
+rust-version.workspace = true
+publish = false
+description = "dif-stats for JavaScript: a WebAssembly build with a JSON interface."
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+dif-stats = { path = "../dif-stats", features = ["serde"] }
+serde = { workspace = true }
+serde_json = { workspace = true }
+# The build script needs the same wasm-bindgen-cli version.
+wasm-bindgen = "=0.2.130"

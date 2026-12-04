@@ -2,6 +2,7 @@ use crate::chi2_sf;
 
 /// The sample ratio test of arms with weight above 0.
 #[derive(Clone, Debug, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Srm {
     /// Indices of the arms in the test.
     pub live: Vec<usize>,

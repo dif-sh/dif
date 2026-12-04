@@ -30,6 +30,7 @@ pub fn relative(t: Estimate, c: Estimate) -> (Option<f64>, Option<f64>) {
 
 /// A treatment against control. Overflow can give non-finite values.
 #[derive(Clone, Copy, Debug, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Comparison {
     /// Index of the treatment arm.
     pub variant: usize,
@@ -78,6 +79,7 @@ fn comparisons(control: usize, estimates: &[Estimate]) -> Vec<Comparison> {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct MeanArm {
     pub users: u64,
     pub mean: Option<f64>,
@@ -86,6 +88,7 @@ pub struct MeanArm {
 }
 
 #[derive(Clone, Debug)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct MeanOut {
     pub arms: Vec<MeanArm>,
     /// One for each arm but control, in arm order.
@@ -211,6 +214,7 @@ pub fn ratios(accs: &[Moments]) -> Vec<f64> {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct RatioArm {
     pub users: u64,
     pub numerator_mean: Option<f64>,
@@ -221,6 +225,7 @@ pub struct RatioArm {
 }
 
 #[derive(Clone, Debug)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct RatioOut {
     pub arms: Vec<RatioArm>,
     /// One for each arm but control, in arm order.
