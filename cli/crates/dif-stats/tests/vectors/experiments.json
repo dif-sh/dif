@@ -1,0 +1,5953 @@
+{
+ "tolerance": 1e-9,
+ "source": "dif-db crates/dif-db-core/src/stats.rs for each metric and the sample ratio check, then app supabase/functions/_shared/difdb/analysis.ts (adapt) and verdict.ts (assess)",
+ "cases": [
+  {
+   "name": "ship: a significant winner at the sample target",
+   "input": {
+    "experiment_id": "checkout-cta",
+    "arms": [
+     {
+      "name": "control",
+      "weight": 50,
+      "users": 40000
+     },
+     {
+      "name": "variant_a",
+      "weight": 50,
+      "users": 40000
+     }
+    ],
+    "metrics": [
+     {
+      "name": "completed_checkout",
+      "role": "primary",
+      "direction": "increase",
+      "kind": "conversion",
+      "not_analyzed": null,
+      "arms": [
+       {
+        "n": 40000,
+        "x": 2000,
+        "xx": 2000
+       },
+       {
+        "n": 40000,
+        "x": 2300,
+        "xx": 2300
+       }
+      ]
+     },
+     {
+      "name": "refund_requested",
+      "role": "guardrail",
+      "direction": "decrease",
+      "kind": "conversion",
+      "not_analyzed": null,
+      "arms": [
+       {
+        "n": 40000,
+        "x": 400,
+        "xx": 400
+       },
+       {
+        "n": 40000,
+        "x": 395,
+        "xx": 395
+       }
+      ]
+     }
+    ],
+    "daily_rate": [
+     0,
+     0
+    ],
+    "window_days": 18,
+    "days_without_exposure": null,
+    "weights_day": "2026-11-20"
+   },
+   "expected": {
+    "analysis": {
+     "arms": [
+      {
+       "id": "control",
+       "weight": 50,
+       "is_control": true,
+       "exposures": 40000,
+       "conversions": 2000,
+       "rate": 5
+      },
+      {
+       "id": "variant_a",
+       "weight": 50,
+       "is_control": false,
+       "exposures": 40000,
+       "conversions": 2300,
+       "rate": 5.75
+      }
+     ],
+     "analyses": [
+      {
+       "metric": "completed_checkout",
+       "role": "primary",
+       "desired_direction": "increase",
+       "direction_assumed": false,
+       "counts": [
+        {
+         "id": "control",
+         "exposures": 40000,
+         "conversions": 2000
+        },
+        {
+         "id": "variant_a",
+         "exposures": 40000,
+         "conversions": 2300
+        }
+       ],
+       "arms": [
+        {
+         "id": "variant_a",
+         "lift": 15,
+         "ci95": [
+          8.295449763552508,
+          21.704550236447492
+         ],
+         "ci99": [
+          6.188727390979759,
+          23.811272609020243
+         ],
+         "p_value": 0.0000025550099719418155,
+         "significant": true,
+         "moved": true,
+         "harm": false,
+         "no_baseline": false
+        }
+       ],
+       "status": "analyzed"
+      },
+      {
+       "metric": "refund_requested",
+       "role": "guardrail",
+       "desired_direction": "decrease",
+       "direction_assumed": false,
+       "counts": [
+        {
+         "id": "control",
+         "exposures": 40000,
+         "conversions": 400
+        },
+        {
+         "id": "variant_a",
+         "exposures": 40000,
+         "conversions": 395
+        }
+       ],
+       "arms": [
+        {
+         "id": "variant_a",
+         "lift": -1.250000000000001,
+         "ci95": [
+          -14.910828435938337,
+          12.410828435938333
+         ],
+         "ci99": [
+          -19.203371839881655,
+          16.703371839881655
+         ],
+         "p_value": 0.8585523456846671,
+         "significant": false,
+         "moved": false,
+         "harm": false,
+         "no_baseline": false
+        }
+       ],
+       "status": "analyzed"
+      }
+     ],
+     "srm": {
+      "p_value": 1,
+      "tripped": false
+     },
+     "required_per_arm": 31234
+    },
+    "assessment": {
+     "verdict": "ship",
+     "kind": "experiment",
+     "reasons": [
+      "variant_a +15.0% completed_checkout (95% CI +8.3% to +21.7%), p<0.001.",
+      "Sample target reached: 40,000 of 31,234 per arm.",
+      "Guardrails: refund_requested clean."
+     ],
+     "next_action": {
+      "kind": "conclude",
+      "summary": "Conclude and ship variant_a.",
+      "command": "dif conclude checkout-cta --decision 'Shipped variant_a. +15.0% completed_checkout (95% CI +8.3% to +21.7%), p<0.001 over 18d. Guardrails: refund_requested clean.'",
+      "file": "dif/experiments/active/checkout-cta.md"
+     },
+     "decision_draft": "Shipped variant_a. +15.0% completed_checkout (95% CI +8.3% to +21.7%), p<0.001 over 18d. Guardrails: refund_requested clean.",
+     "caveats": [
+      "Conversions count events within 24h of first exposure."
+     ],
+     "progress": {
+      "per_arm_min": 40000,
+      "required_per_arm": 31234,
+      "eta_days": 0
+     },
+     "guardrails": [
+      {
+       "metric": "refund_requested",
+       "status": "clean"
+      }
+     ],
+     "primary": {
+      "metric": "completed_checkout",
+      "lift": 15,
+      "ci": [
+       8.3,
+       21.7
+      ],
+      "p_value": 0,
+      "significant": true
+     }
+    }
+   }
+  },
+  {
+   "name": "keep running: too few days and users",
+   "input": {
+    "experiment_id": "checkout-cta",
+    "arms": [
+     {
+      "name": "control",
+      "weight": 50,
+      "users": 900
+     },
+     {
+      "name": "variant_a",
+      "weight": 50,
+      "users": 880
+     }
+    ],
+    "metrics": [
+     {
+      "name": "completed_checkout",
+      "role": "primary",
+      "direction": "increase",
+      "kind": "conversion",
+      "not_analyzed": null,
+      "arms": [
+       {
+        "n": 900,
+        "x": 45,
+        "xx": 45
+       },
+       {
+        "n": 880,
+        "x": 52,
+        "xx": 52
+       }
+      ]
+     },
+     {
+      "name": "refund_requested",
+      "role": "guardrail",
+      "direction": "decrease",
+      "kind": "conversion",
+      "not_analyzed": null,
+      "arms": [
+       {
+        "n": 900,
+        "x": 9,
+        "xx": 9
+       },
+       {
+        "n": 880,
+        "x": 8,
+        "xx": 8
+       }
+      ]
+     }
+    ],
+    "daily_rate": [
+     0,
+     0
+    ],
+    "window_days": 3,
+    "days_without_exposure": null,
+    "weights_day": "2026-11-20"
+   },
+   "expected": {
+    "analysis": {
+     "arms": [
+      {
+       "id": "control",
+       "weight": 50,
+       "is_control": true,
+       "exposures": 900,
+       "conversions": 45,
+       "rate": 5
+      },
+      {
+       "id": "variant_a",
+       "weight": 50,
+       "is_control": false,
+       "exposures": 880,
+       "conversions": 52,
+       "rate": 5.909090909090909
+      }
+     ],
+     "analyses": [
+      {
+       "metric": "completed_checkout",
+       "role": "primary",
+       "desired_direction": "increase",
+       "direction_assumed": false,
+       "counts": [
+        {
+         "id": "control",
+         "exposures": 900,
+         "conversions": 45
+        },
+        {
+         "id": "variant_a",
+         "exposures": 880,
+         "conversions": 52
+        }
+       ],
+       "arms": [
+        {
+         "id": "variant_a",
+         "lift": 18.181818181818173,
+         "ci95": [
+          -27.707995246844064,
+          64.07163161048041
+         ],
+         "ci99": [
+          -42.12761971289594,
+          78.4912560765323
+         ],
+         "p_value": 0.398811791142327,
+         "significant": false,
+         "moved": false,
+         "harm": false,
+         "no_baseline": false
+        }
+       ],
+       "status": "analyzed"
+      },
+      {
+       "metric": "refund_requested",
+       "role": "guardrail",
+       "desired_direction": "decrease",
+       "direction_assumed": false,
+       "counts": [
+        {
+         "id": "control",
+         "exposures": 900,
+         "conversions": 9
+        },
+        {
+         "id": "variant_a",
+         "exposures": 880,
+         "conversions": 8
+        }
+       ],
+       "arms": [
+        {
+         "id": "variant_a",
+         "lift": -9.090909090909097,
+         "ci95": [
+          -95.30555955094134,
+          77.12374136912315
+         ],
+         "ci99": [
+          -122.39616616319474,
+          104.21434798137655
+         ],
+         "p_value": 0.843701869468925,
+         "significant": false,
+         "moved": false,
+         "harm": false,
+         "no_baseline": false
+        }
+       ],
+       "status": "analyzed"
+      }
+     ],
+     "srm": {
+      "p_value": 0.635467487671149,
+      "tripped": false
+     },
+     "required_per_arm": 31234
+    },
+    "assessment": {
+     "verdict": "keep_running",
+     "kind": "experiment",
+     "reasons": [
+      "3 of 7 days.",
+      "880 of 31,234 per arm (2%)."
+     ],
+     "next_action": {
+      "kind": "wait",
+      "summary": "Keep running."
+     },
+     "decision_draft": null,
+     "caveats": [
+      "Conversions count events within 24h of first exposure.",
+      "Fixed-horizon test. Calls before the sample target are not made."
+     ],
+     "progress": {
+      "per_arm_min": 880,
+      "required_per_arm": 31234,
+      "eta_days": null
+     },
+     "guardrails": [
+      {
+       "metric": "refund_requested",
+       "status": "insufficient_data"
+      }
+     ],
+     "primary": {
+      "metric": "completed_checkout",
+      "lift": 18.2,
+      "ci": [
+       -27.7,
+       64.1
+      ],
+      "p_value": 0.3988,
+      "significant": false
+     }
+    }
+   }
+  },
+  {
+   "name": "keep running: no rate, so no estimate of days",
+   "input": {
+    "experiment_id": "checkout-cta",
+    "arms": [
+     {
+      "name": "control",
+      "weight": 50,
+      "users": 900
+     },
+     {
+      "name": "variant_a",
+      "weight": 50,
+      "users": 880
+     }
+    ],
+    "metrics": [
+     {
+      "name": "completed_checkout",
+      "role": "primary",
+      "direction": "increase",
+      "kind": "conversion",
+      "not_analyzed": null,
+      "arms": [
+       {
+        "n": 900,
+        "x": 45,
+        "xx": 45
+       },
+       {
+        "n": 880,
+        "x": 52,
+        "xx": 52
+       }
+      ]
+     }
+    ],
+    "daily_rate": [
+     0,
+     0
+    ],
+    "window_days": 9,
+    "days_without_exposure": null,
+    "weights_day": "2026-11-20"
+   },
+   "expected": {
+    "analysis": {
+     "arms": [
+      {
+       "id": "control",
+       "weight": 50,
+       "is_control": true,
+       "exposures": 900,
+       "conversions": 45,
+       "rate": 5
+      },
+      {
+       "id": "variant_a",
+       "weight": 50,
+       "is_control": false,
+       "exposures": 880,
+       "conversions": 52,
+       "rate": 5.909090909090909
+      }
+     ],
+     "analyses": [
+      {
+       "metric": "completed_checkout",
+       "role": "primary",
+       "desired_direction": "increase",
+       "direction_assumed": false,
+       "counts": [
+        {
+         "id": "control",
+         "exposures": 900,
+         "conversions": 45
+        },
+        {
+         "id": "variant_a",
+         "exposures": 880,
+         "conversions": 52
+        }
+       ],
+       "arms": [
+        {
+         "id": "variant_a",
+         "lift": 18.181818181818173,
+         "ci95": [
+          -27.707995246844064,
+          64.07163161048041
+         ],
+         "ci99": [
+          -42.12761971289594,
+          78.4912560765323
+         ],
+         "p_value": 0.398811791142327,
+         "significant": false,
+         "moved": false,
+         "harm": false,
+         "no_baseline": false
+        }
+       ],
+       "status": "analyzed"
+      }
+     ],
+     "srm": {
+      "p_value": 0.635467487671149,
+      "tripped": false
+     },
+     "required_per_arm": 31234
+    },
+    "assessment": {
+     "verdict": "keep_running",
+     "kind": "experiment",
+     "reasons": [
+      "880 of 31,234 per arm (2%)."
+     ],
+     "next_action": {
+      "kind": "wait",
+      "summary": "Keep running."
+     },
+     "decision_draft": null,
+     "caveats": [
+      "Conversions count events within 24h of first exposure.",
+      "Fixed-horizon test. Calls before the sample target are not made."
+     ],
+     "progress": {
+      "per_arm_min": 880,
+      "required_per_arm": 31234,
+      "eta_days": null
+     },
+     "guardrails": [],
+     "primary": {
+      "metric": "completed_checkout",
+      "lift": 18.2,
+      "ci": [
+       -27.7,
+       64.1
+      ],
+      "p_value": 0.3988,
+      "significant": false
+     }
+    }
+   }
+  },
+  {
+   "name": "turn off: a significant loser at the sample target",
+   "input": {
+    "experiment_id": "pricing-table",
+    "arms": [
+     {
+      "name": "control",
+      "weight": 50,
+      "users": 40000
+     },
+     {
+      "name": "variant_a",
+      "weight": 50,
+      "users": 40100
+     }
+    ],
+    "metrics": [
+     {
+      "name": "completed_checkout",
+      "role": "primary",
+      "direction": "increase",
+      "kind": "conversion",
+      "not_analyzed": null,
+      "arms": [
+       {
+        "n": 40000,
+        "x": 2000,
+        "xx": 2000
+       },
+       {
+        "n": 40100,
+        "x": 1700,
+        "xx": 1700
+       }
+      ]
+     }
+    ],
+    "daily_rate": [
+     0,
+     0
+    ],
+    "window_days": 15,
+    "days_without_exposure": null,
+    "weights_day": "2026-11-20"
+   },
+   "expected": {
+    "analysis": {
+     "arms": [
+      {
+       "id": "control",
+       "weight": 50,
+       "is_control": true,
+       "exposures": 40000,
+       "conversions": 2000,
+       "rate": 5
+      },
+      {
+       "id": "variant_a",
+       "weight": 50,
+       "is_control": false,
+       "exposures": 40100,
+       "conversions": 1700,
+       "rate": 4.239401496259352
+      }
+     ],
+     "analyses": [
+      {
+       "metric": "completed_checkout",
+       "role": "primary",
+       "desired_direction": "increase",
+       "direction_assumed": false,
+       "counts": [
+        {
+         "id": "control",
+         "exposures": 40000,
+         "conversions": 2000
+        },
+        {
+         "id": "variant_a",
+         "exposures": 40100,
+         "conversions": 1700
+        }
+       ],
+       "arms": [
+        {
+         "id": "variant_a",
+         "lift": -15.211970074812967,
+         "ci95": [
+          -20.56684079404249,
+          -9.857099355583442
+         ],
+         "ci99": [
+          -22.24946312493476,
+          -8.174477024691175
+         ],
+         "p_value": 2.928046171180312e-7,
+         "significant": true,
+         "moved": true,
+         "harm": true,
+         "no_baseline": false
+        }
+       ],
+       "status": "analyzed"
+      }
+     ],
+     "srm": {
+      "p_value": 0.7238390883820636,
+      "tripped": false
+     },
+     "required_per_arm": 31234
+    },
+    "assessment": {
+     "verdict": "turn_off",
+     "kind": "experiment",
+     "reasons": [
+      "variant_a harms completed_checkout: -15.2% (p<0.001)."
+     ],
+     "next_action": {
+      "kind": "set_weights",
+      "summary": "Set all traffic to control, then conclude.",
+      "weights": {
+       "control": 100,
+       "variant_a": 0
+      },
+      "file": "dif/experiments/active/pricing-table.md"
+     },
+     "decision_draft": "Killed. variant_a regressed completed_checkout -15.2% (p<0.001) over 15d.",
+     "caveats": [
+      "Conversions count events within 24h of first exposure."
+     ],
+     "progress": {
+      "per_arm_min": 40000,
+      "required_per_arm": 31234,
+      "eta_days": 0
+     },
+     "guardrails": [],
+     "primary": {
+      "metric": "completed_checkout",
+      "lift": -15.2,
+      "ci": [
+       -20.6,
+       -9.9
+      ],
+      "p_value": 0,
+      "significant": true
+     }
+    }
+   }
+  },
+  {
+   "name": "turn off: a guardrail is harmed",
+   "input": {
+    "experiment_id": "pricing-table",
+    "arms": [
+     {
+      "name": "control",
+      "weight": 50,
+      "users": 20000
+     },
+     {
+      "name": "variant_a",
+      "weight": 50,
+      "users": 20000
+     }
+    ],
+    "metrics": [
+     {
+      "name": "completed_checkout",
+      "role": "primary",
+      "direction": "increase",
+      "kind": "conversion",
+      "not_analyzed": null,
+      "arms": [
+       {
+        "n": 20000,
+        "x": 1000,
+        "xx": 1000
+       },
+       {
+        "n": 20000,
+        "x": 1040,
+        "xx": 1040
+       }
+      ]
+     },
+     {
+      "name": "refund_requested",
+      "role": "guardrail",
+      "direction": "decrease",
+      "kind": "conversion",
+      "not_analyzed": null,
+      "arms": [
+       {
+        "n": 20000,
+        "x": 200,
+        "xx": 200
+       },
+       {
+        "n": 20000,
+        "x": 320,
+        "xx": 320
+       }
+      ]
+     }
+    ],
+    "daily_rate": [
+     0,
+     0
+    ],
+    "window_days": 6,
+    "days_without_exposure": null,
+    "weights_day": "2026-11-20"
+   },
+   "expected": {
+    "analysis": {
+     "arms": [
+      {
+       "id": "control",
+       "weight": 50,
+       "is_control": true,
+       "exposures": 20000,
+       "conversions": 1000,
+       "rate": 5
+      },
+      {
+       "id": "variant_a",
+       "weight": 50,
+       "is_control": false,
+       "exposures": 20000,
+       "conversions": 1040,
+       "rate": 5.2
+      }
+     ],
+     "analyses": [
+      {
+       "metric": "completed_checkout",
+       "role": "primary",
+       "desired_direction": "increase",
+       "direction_assumed": false,
+       "counts": [
+        {
+         "id": "control",
+         "exposures": 20000,
+         "conversions": 1000
+        },
+        {
+         "id": "variant_a",
+         "exposures": 20000,
+         "conversions": 1040
+        }
+       ],
+       "arms": [
+        {
+         "id": "variant_a",
+         "lift": 3.99999999999999,
+         "ci95": [
+          -4.794847131755006,
+          12.794847131754985
+         ],
+         "ci99": [
+          -7.558388392897534,
+          15.558388392897513
+         ],
+         "p_value": 0.36330422288567926,
+         "significant": false,
+         "moved": false,
+         "harm": false,
+         "no_baseline": false
+        }
+       ],
+       "status": "analyzed"
+      },
+      {
+       "metric": "refund_requested",
+       "role": "guardrail",
+       "desired_direction": "decrease",
+       "direction_assumed": false,
+       "counts": [
+        {
+         "id": "control",
+         "exposures": 20000,
+         "conversions": 200
+        },
+        {
+         "id": "variant_a",
+         "exposures": 20000,
+         "conversions": 320
+        }
+       ],
+       "arms": [
+        {
+         "id": "variant_a",
+         "lift": 60,
+         "ci95": [
+          31.90678439847431,
+          88.09321560152569
+         ],
+         "ci99": [
+          23.079256266385336,
+          96.92074373361467
+         ],
+         "p_value": 1.1668327041355567e-7,
+         "significant": true,
+         "moved": true,
+         "harm": true,
+         "no_baseline": false
+        }
+       ],
+       "status": "analyzed"
+      }
+     ],
+     "srm": {
+      "p_value": 1,
+      "tripped": false
+     },
+     "required_per_arm": 31234
+    },
+    "assessment": {
+     "verdict": "turn_off",
+     "kind": "experiment",
+     "reasons": [
+      "variant_a harms refund_requested: +60.0% (p<0.001)."
+     ],
+     "next_action": {
+      "kind": "set_weights",
+      "summary": "Set all traffic to control, then conclude.",
+      "weights": {
+       "control": 100,
+       "variant_a": 0
+      },
+      "file": "dif/experiments/active/pricing-table.md"
+     },
+     "decision_draft": "Killed. variant_a regressed refund_requested +60.0% (p<0.001) over 6d.",
+     "caveats": [
+      "Conversions count events within 24h of first exposure."
+     ],
+     "progress": {
+      "per_arm_min": 20000,
+      "required_per_arm": 31234,
+      "eta_days": null
+     },
+     "guardrails": [
+      {
+       "metric": "refund_requested",
+       "status": "harmed"
+      }
+     ],
+     "primary": {
+      "metric": "completed_checkout",
+      "lift": 4,
+      "ci": [
+       -4.8,
+       12.8
+      ],
+      "p_value": 0.3633,
+      "significant": false
+     }
+    }
+   }
+  },
+  {
+   "name": "turn off: harm with no baseline",
+   "input": {
+    "experiment_id": "pricing-table",
+    "arms": [
+     {
+      "name": "control",
+      "weight": 50,
+      "users": 5000
+     },
+     {
+      "name": "variant_a",
+      "weight": 50,
+      "users": 5000
+     }
+    ],
+    "metrics": [
+     {
+      "name": "completed_checkout",
+      "role": "primary",
+      "direction": "increase",
+      "kind": "conversion",
+      "not_analyzed": null,
+      "arms": [
+       {
+        "n": 5000,
+        "x": 250,
+        "xx": 250
+       },
+       {
+        "n": 5000,
+        "x": 260,
+        "xx": 260
+       }
+      ]
+     },
+     {
+      "name": "error_shown",
+      "role": "guardrail",
+      "direction": "decrease",
+      "kind": "conversion",
+      "not_analyzed": null,
+      "arms": [
+       {
+        "n": 5000,
+        "x": 0,
+        "xx": 0
+       },
+       {
+        "n": 5000,
+        "x": 30,
+        "xx": 30
+       }
+      ]
+     }
+    ],
+    "daily_rate": [
+     0,
+     0
+    ],
+    "window_days": 4,
+    "days_without_exposure": null,
+    "weights_day": "2026-11-20"
+   },
+   "expected": {
+    "analysis": {
+     "arms": [
+      {
+       "id": "control",
+       "weight": 50,
+       "is_control": true,
+       "exposures": 5000,
+       "conversions": 250,
+       "rate": 5
+      },
+      {
+       "id": "variant_a",
+       "weight": 50,
+       "is_control": false,
+       "exposures": 5000,
+       "conversions": 260,
+       "rate": 5.2
+      }
+     ],
+     "analyses": [
+      {
+       "metric": "completed_checkout",
+       "role": "primary",
+       "desired_direction": "increase",
+       "direction_assumed": false,
+       "counts": [
+        {
+         "id": "control",
+         "exposures": 5000,
+         "conversions": 250
+        },
+        {
+         "id": "variant_a",
+         "exposures": 5000,
+         "conversions": 260
+        }
+       ],
+       "arms": [
+        {
+         "id": "variant_a",
+         "lift": 3.99999999999999,
+         "ci95": [
+          -13.591013704985833,
+          21.591013704985812
+         ],
+         "ci99": [
+          -19.118510825831333,
+          27.11851082583131
+         ],
+         "p_value": 0.6494622360861548,
+         "significant": false,
+         "moved": false,
+         "harm": false,
+         "no_baseline": false
+        }
+       ],
+       "status": "analyzed"
+      },
+      {
+       "metric": "error_shown",
+       "role": "guardrail",
+       "desired_direction": "decrease",
+       "direction_assumed": false,
+       "counts": [
+        {
+         "id": "control",
+         "exposures": 5000,
+         "conversions": 0
+        },
+        {
+         "id": "variant_a",
+         "exposures": 5000,
+         "conversions": 30
+        }
+       ],
+       "arms": [
+        {
+         "id": "variant_a",
+         "lift": 0,
+         "ci95": [
+          0,
+          0
+         ],
+         "ci99": [
+          0,
+          0
+         ],
+         "p_value": 3.947552300841489e-8,
+         "significant": false,
+         "moved": true,
+         "harm": true,
+         "no_baseline": true
+        }
+       ],
+       "status": "analyzed"
+      }
+     ],
+     "srm": {
+      "p_value": 1,
+      "tripped": false
+     },
+     "required_per_arm": 31234
+    },
+    "assessment": {
+     "verdict": "turn_off",
+     "kind": "experiment",
+     "reasons": [
+      "variant_a harms error_shown: 30 conversions vs 0 in control (p<0.001)."
+     ],
+     "next_action": {
+      "kind": "set_weights",
+      "summary": "Set all traffic to control, then conclude.",
+      "weights": {
+       "control": 100,
+       "variant_a": 0
+      },
+      "file": "dif/experiments/active/pricing-table.md"
+     },
+     "decision_draft": "Killed. variant_a regressed error_shown: 30 conversions vs 0 in control (p<0.001) over 4d.",
+     "caveats": [
+      "Conversions count events within 24h of first exposure."
+     ],
+     "progress": {
+      "per_arm_min": 5000,
+      "required_per_arm": 31234,
+      "eta_days": null
+     },
+     "guardrails": [
+      {
+       "metric": "error_shown",
+       "status": "harmed"
+      }
+     ],
+     "primary": {
+      "metric": "completed_checkout",
+      "lift": 4,
+      "ci": [
+       -13.6,
+       21.6
+      ],
+      "p_value": 0.6495,
+      "significant": false
+     }
+    }
+   }
+  },
+  {
+   "name": "turn off: traffic is already on control",
+   "input": {
+    "experiment_id": "it's-off",
+    "arms": [
+     {
+      "name": "control",
+      "weight": 100,
+      "users": 12000
+     },
+     {
+      "name": "variant_a",
+      "weight": 0,
+      "users": 3000
+     }
+    ],
+    "metrics": [
+     {
+      "name": "completed_checkout",
+      "role": "primary",
+      "direction": "increase",
+      "kind": "conversion",
+      "not_analyzed": null,
+      "arms": [
+       {
+        "n": 12000,
+        "x": 600,
+        "xx": 600
+       },
+       {
+        "n": 3000,
+        "x": 160,
+        "xx": 160
+       }
+      ]
+     }
+    ],
+    "daily_rate": [
+     0,
+     0
+    ],
+    "window_days": 20,
+    "days_without_exposure": null,
+    "weights_day": "2026-11-17"
+   },
+   "expected": {
+    "analysis": {
+     "arms": [
+      {
+       "id": "control",
+       "weight": 100,
+       "is_control": true,
+       "exposures": 12000,
+       "conversions": 600,
+       "rate": 5
+      },
+      {
+       "id": "variant_a",
+       "weight": 0,
+       "is_control": false,
+       "exposures": 3000,
+       "conversions": 160,
+       "rate": 5.333333333333334
+      }
+     ],
+     "analyses": [
+      {
+       "metric": "completed_checkout",
+       "role": "primary",
+       "desired_direction": "increase",
+       "direction_assumed": false,
+       "counts": [
+        {
+         "id": "control",
+         "exposures": 12000,
+         "conversions": 600
+        }
+       ],
+       "arms": [],
+       "status": "insufficient_data"
+      }
+     ],
+     "srm": {
+      "p_value": null,
+      "tripped": false
+     },
+     "required_per_arm": 31234
+    },
+    "assessment": {
+     "verdict": "turn_off",
+     "kind": "rollout",
+     "reasons": [
+      "Already off. Conclude to clean up."
+     ],
+     "next_action": {
+      "kind": "conclude",
+      "summary": "Conclude the experiment.",
+      "command": "dif conclude 'it'\\''s-off' --decision 'Killed. Traffic set to control on 2026-11-17.'",
+      "file": "dif/experiments/active/it's-off.md"
+     },
+     "decision_draft": "Killed. Traffic set to control on 2026-11-17.",
+     "caveats": [
+      "Conversions count events within 24h of first exposure.",
+      "No guardrails declared. Ramps check time and traffic only."
+     ],
+     "progress": {
+      "per_arm_min": 12000,
+      "required_per_arm": 31234,
+      "eta_days": null
+     },
+     "guardrails": [],
+     "primary": {
+      "metric": "completed_checkout",
+      "lift": null,
+      "ci": null,
+      "p_value": null,
+      "significant": false
+     }
+    }
+   }
+  },
+  {
+   "name": "review: a guardrail moved and has no direction",
+   "input": {
+    "experiment_id": "hero-copy",
+    "arms": [
+     {
+      "name": "control",
+      "weight": 50,
+      "users": 20000
+     },
+     {
+      "name": "variant_a",
+      "weight": 50,
+      "users": 20000
+     }
+    ],
+    "metrics": [
+     {
+      "name": "completed_checkout",
+      "role": "primary",
+      "direction": "increase",
+      "kind": "conversion",
+      "not_analyzed": null,
+      "arms": [
+       {
+        "n": 20000,
+        "x": 1000,
+        "xx": 1000
+       },
+       {
+        "n": 20000,
+        "x": 1040,
+        "xx": 1040
+       }
+      ]
+     },
+     {
+      "name": "support_chat_opened",
+      "role": "guardrail",
+      "direction": null,
+      "kind": "conversion",
+      "not_analyzed": null,
+      "arms": [
+       {
+        "n": 20000,
+        "x": 200,
+        "xx": 200
+       },
+       {
+        "n": 20000,
+        "x": 320,
+        "xx": 320
+       }
+      ]
+     }
+    ],
+    "daily_rate": [
+     0,
+     0
+    ],
+    "window_days": 10,
+    "days_without_exposure": null,
+    "weights_day": "2026-11-20"
+   },
+   "expected": {
+    "analysis": {
+     "arms": [
+      {
+       "id": "control",
+       "weight": 50,
+       "is_control": true,
+       "exposures": 20000,
+       "conversions": 1000,
+       "rate": 5
+      },
+      {
+       "id": "variant_a",
+       "weight": 50,
+       "is_control": false,
+       "exposures": 20000,
+       "conversions": 1040,
+       "rate": 5.2
+      }
+     ],
+     "analyses": [
+      {
+       "metric": "completed_checkout",
+       "role": "primary",
+       "desired_direction": "increase",
+       "direction_assumed": false,
+       "counts": [
+        {
+         "id": "control",
+         "exposures": 20000,
+         "conversions": 1000
+        },
+        {
+         "id": "variant_a",
+         "exposures": 20000,
+         "conversions": 1040
+        }
+       ],
+       "arms": [
+        {
+         "id": "variant_a",
+         "lift": 3.99999999999999,
+         "ci95": [
+          -4.794847131755006,
+          12.794847131754985
+         ],
+         "ci99": [
+          -7.558388392897534,
+          15.558388392897513
+         ],
+         "p_value": 0.36330422288567926,
+         "significant": false,
+         "moved": false,
+         "harm": false,
+         "no_baseline": false
+        }
+       ],
+       "status": "analyzed"
+      },
+      {
+       "metric": "support_chat_opened",
+       "role": "guardrail",
+       "desired_direction": null,
+       "direction_assumed": false,
+       "counts": [
+        {
+         "id": "control",
+         "exposures": 20000,
+         "conversions": 200
+        },
+        {
+         "id": "variant_a",
+         "exposures": 20000,
+         "conversions": 320
+        }
+       ],
+       "arms": [
+        {
+         "id": "variant_a",
+         "lift": 60,
+         "ci95": [
+          31.90678439847431,
+          88.09321560152569
+         ],
+         "ci99": [
+          23.079256266385336,
+          96.92074373361467
+         ],
+         "p_value": 1.1668327041355567e-7,
+         "significant": true,
+         "moved": true,
+         "harm": false,
+         "no_baseline": false
+        }
+       ],
+       "status": "analyzed"
+      }
+     ],
+     "srm": {
+      "p_value": 1,
+      "tripped": false
+     },
+     "required_per_arm": 31234
+    },
+    "assessment": {
+     "verdict": "review",
+     "kind": "experiment",
+     "reasons": [
+      "support_chat_opened moved and has no desired direction."
+     ],
+     "next_action": {
+      "kind": "set_metric_direction",
+      "summary": "Set the desired direction for support_chat_opened in Metrics."
+     },
+     "decision_draft": null,
+     "caveats": [
+      "Conversions count events within 24h of first exposure."
+     ],
+     "progress": {
+      "per_arm_min": 20000,
+      "required_per_arm": 31234,
+      "eta_days": null
+     },
+     "guardrails": [
+      {
+       "metric": "support_chat_opened",
+       "status": "moved_unknown_direction"
+      }
+     ],
+     "primary": {
+      "metric": "completed_checkout",
+      "lift": 4,
+      "ci": [
+       -4.8,
+       12.8
+      ],
+      "p_value": 0.3633,
+      "significant": false
+     }
+    }
+   }
+  },
+  {
+   "name": "ramp: a rollout with clean guardrails",
+   "input": {
+    "experiment_id": "new-nav",
+    "arms": [
+     {
+      "name": "control",
+      "weight": 95,
+      "users": 57000
+     },
+     {
+      "name": "variant_a",
+      "weight": 5,
+      "users": 3000
+     }
+    ],
+    "metrics": [
+     {
+      "name": "completed_checkout",
+      "role": "primary",
+      "direction": "increase",
+      "kind": "conversion",
+      "not_analyzed": null,
+      "arms": [
+       {
+        "n": 57000,
+        "x": 2850,
+        "xx": 2850
+       },
+       {
+        "n": 3000,
+        "x": 150,
+        "xx": 150
+       }
+      ]
+     },
+     {
+      "name": "refund_requested",
+      "role": "guardrail",
+      "direction": "decrease",
+      "kind": "conversion",
+      "not_analyzed": null,
+      "arms": [
+       {
+        "n": 57000,
+        "x": 570,
+        "xx": 570
+       },
+       {
+        "n": 3000,
+        "x": 30,
+        "xx": 30
+       }
+      ]
+     }
+    ],
+    "daily_rate": [
+     0,
+     0
+    ],
+    "window_days": 8,
+    "days_without_exposure": null,
+    "weights_day": "2026-11-20"
+   },
+   "expected": {
+    "analysis": {
+     "arms": [
+      {
+       "id": "control",
+       "weight": 95,
+       "is_control": true,
+       "exposures": 57000,
+       "conversions": 2850,
+       "rate": 5
+      },
+      {
+       "id": "variant_a",
+       "weight": 5,
+       "is_control": false,
+       "exposures": 3000,
+       "conversions": 150,
+       "rate": 5
+      }
+     ],
+     "analyses": [
+      {
+       "metric": "completed_checkout",
+       "role": "primary",
+       "desired_direction": "increase",
+       "direction_assumed": false,
+       "counts": [
+        {
+         "id": "control",
+         "exposures": 57000,
+         "conversions": 2850
+        },
+        {
+         "id": "variant_a",
+         "exposures": 3000,
+         "conversions": 150
+        }
+       ],
+       "arms": [
+        {
+         "id": "variant_a",
+         "lift": 0,
+         "ci95": [
+          -16.005580410661853,
+          16.005580410661853
+         ],
+         "ci99": [
+          -21.034898284043944,
+          21.034898284043944
+         ],
+         "p_value": 1,
+         "significant": false,
+         "moved": false,
+         "harm": false,
+         "no_baseline": false
+        }
+       ],
+       "status": "analyzed"
+      },
+      {
+       "metric": "refund_requested",
+       "role": "guardrail",
+       "desired_direction": "decrease",
+       "direction_assumed": false,
+       "counts": [
+        {
+         "id": "control",
+         "exposures": 57000,
+         "conversions": 570
+        },
+        {
+         "id": "variant_a",
+         "exposures": 3000,
+         "conversions": 30
+        }
+       ],
+       "arms": [
+        {
+         "id": "variant_a",
+         "lift": 0,
+         "ci95": [
+          -36.53526185966387,
+          36.53526185966387
+         ],
+         "ci99": [
+          -48.015473183778184,
+          48.015473183778184
+         ],
+         "p_value": 1,
+         "significant": false,
+         "moved": false,
+         "harm": false,
+         "no_baseline": false
+        }
+       ],
+       "status": "analyzed"
+      }
+     ],
+     "srm": {
+      "p_value": 1,
+      "tripped": false
+     },
+     "required_per_arm": 31234
+    },
+    "assessment": {
+     "verdict": "ramp",
+     "kind": "rollout",
+     "reasons": [
+      "8 days at 5% with 3,000 treatment exposures.",
+      "Guardrails: refund_requested clean."
+     ],
+     "next_action": {
+      "kind": "set_weights",
+      "summary": "Ramp variant_a to 10%.",
+      "weights": {
+       "control": 90,
+       "variant_a": 10
+      },
+      "file": "dif/experiments/active/new-nav.md"
+     },
+     "decision_draft": null,
+     "caveats": [
+      "Conversions count events within 24h of first exposure."
+     ],
+     "progress": {
+      "per_arm_min": 3000,
+      "required_per_arm": 31234,
+      "eta_days": null
+     },
+     "guardrails": [
+      {
+       "metric": "refund_requested",
+       "status": "clean"
+      }
+     ],
+     "primary": {
+      "metric": "completed_checkout",
+      "lift": 0,
+      "ci": [
+       -16,
+       16
+      ],
+      "p_value": 1,
+      "significant": false
+     }
+    }
+   }
+  },
+  {
+   "name": "ramp: from 12.5 percent",
+   "input": {
+    "experiment_id": "new-nav",
+    "arms": [
+     {
+      "name": "control",
+      "weight": 87.5,
+      "users": 35000
+     },
+     {
+      "name": "variant_a",
+      "weight": 12.5,
+      "users": 5000
+     }
+    ],
+    "metrics": [
+     {
+      "name": "completed_checkout",
+      "role": "primary",
+      "direction": "increase",
+      "kind": "conversion",
+      "not_analyzed": null,
+      "arms": [
+       {
+        "n": 35000,
+        "x": 1750,
+        "xx": 1750
+       },
+       {
+        "n": 5000,
+        "x": 255,
+        "xx": 255
+       }
+      ]
+     },
+     {
+      "name": "refund_requested",
+      "role": "guardrail",
+      "direction": "decrease",
+      "kind": "conversion",
+      "not_analyzed": null,
+      "arms": [
+       {
+        "n": 35000,
+        "x": 350,
+        "xx": 350
+       },
+       {
+        "n": 5000,
+        "x": 50,
+        "xx": 50
+       }
+      ]
+     }
+    ],
+    "daily_rate": [
+     0,
+     0
+    ],
+    "window_days": 7,
+    "days_without_exposure": null,
+    "weights_day": "2026-11-20"
+   },
+   "expected": {
+    "analysis": {
+     "arms": [
+      {
+       "id": "control",
+       "weight": 87.5,
+       "is_control": true,
+       "exposures": 35000,
+       "conversions": 1750,
+       "rate": 5
+      },
+      {
+       "id": "variant_a",
+       "weight": 12.5,
+       "is_control": false,
+       "exposures": 5000,
+       "conversions": 255,
+       "rate": 5.1
+      }
+     ],
+     "analyses": [
+      {
+       "metric": "completed_checkout",
+       "role": "primary",
+       "desired_direction": "increase",
+       "direction_assumed": false,
+       "counts": [
+        {
+         "id": "control",
+         "exposures": 35000,
+         "conversions": 1750
+        },
+        {
+         "id": "variant_a",
+         "exposures": 5000,
+         "conversions": 255
+        }
+       ],
+       "arms": [
+        {
+         "id": "variant_a",
+         "lift": 1.999999999999988,
+         "ci95": [
+          -11.056213330846454,
+          15.056213330846429
+         ],
+         "ci99": [
+          -15.158772899368858,
+          19.158772899368834
+         ],
+         "p_value": 0.7634302164385124,
+         "significant": false,
+         "moved": false,
+         "harm": false,
+         "no_baseline": false
+        }
+       ],
+       "status": "analyzed"
+      },
+      {
+       "metric": "refund_requested",
+       "role": "guardrail",
+       "desired_direction": "decrease",
+       "direction_assumed": false,
+       "counts": [
+        {
+         "id": "control",
+         "exposures": 35000,
+         "conversions": 350
+        },
+        {
+         "id": "variant_a",
+         "exposures": 5000,
+         "conversions": 50
+        }
+       ],
+       "arms": [
+        {
+         "id": "variant_a",
+         "lift": 0,
+         "ci95": [
+          -29.48597143314303,
+          29.48597143314303
+         ],
+         "ci99": [
+          -38.75113516590939,
+          38.75113516590939
+         ],
+         "p_value": 1,
+         "significant": false,
+         "moved": false,
+         "harm": false,
+         "no_baseline": false
+        }
+       ],
+       "status": "analyzed"
+      }
+     ],
+     "srm": {
+      "p_value": 1,
+      "tripped": false
+     },
+     "required_per_arm": 31234
+    },
+    "assessment": {
+     "verdict": "ramp",
+     "kind": "rollout",
+     "reasons": [
+      "7 days at 12.5% with 5,000 treatment exposures.",
+      "Guardrails: refund_requested clean."
+     ],
+     "next_action": {
+      "kind": "set_weights",
+      "summary": "Ramp variant_a to 25%.",
+      "weights": {
+       "control": 75,
+       "variant_a": 25
+      },
+      "file": "dif/experiments/active/new-nav.md"
+     },
+     "decision_draft": null,
+     "caveats": [
+      "Conversions count events within 24h of first exposure."
+     ],
+     "progress": {
+      "per_arm_min": 5000,
+      "required_per_arm": 31234,
+      "eta_days": null
+     },
+     "guardrails": [
+      {
+       "metric": "refund_requested",
+       "status": "clean"
+      }
+     ],
+     "primary": {
+      "metric": "completed_checkout",
+      "lift": 2,
+      "ci": [
+       -11.1,
+       15.1
+      ],
+      "p_value": 0.7634,
+      "significant": false
+     }
+    }
+   }
+  },
+  {
+   "name": "keep running: a rollout short of exposures, no guardrails",
+   "input": {
+    "experiment_id": "new-nav",
+    "arms": [
+     {
+      "name": "control",
+      "weight": 95,
+      "users": 9500
+     },
+     {
+      "name": "variant_a",
+      "weight": 5,
+      "users": 480
+     }
+    ],
+    "metrics": [
+     {
+      "name": "completed_checkout",
+      "role": "primary",
+      "direction": "increase",
+      "kind": "conversion",
+      "not_analyzed": null,
+      "arms": [
+       {
+        "n": 9500,
+        "x": 475,
+        "xx": 475
+       },
+       {
+        "n": 480,
+        "x": 22,
+        "xx": 22
+       }
+      ]
+     }
+    ],
+    "daily_rate": [
+     0,
+     0
+    ],
+    "window_days": 2,
+    "days_without_exposure": null,
+    "weights_day": "2026-11-20"
+   },
+   "expected": {
+    "analysis": {
+     "arms": [
+      {
+       "id": "control",
+       "weight": 95,
+       "is_control": true,
+       "exposures": 9500,
+       "conversions": 475,
+       "rate": 5
+      },
+      {
+       "id": "variant_a",
+       "weight": 5,
+       "is_control": false,
+       "exposures": 480,
+       "conversions": 22,
+       "rate": 4.583333333333333
+      }
+     ],
+     "analyses": [
+      {
+       "metric": "completed_checkout",
+       "role": "primary",
+       "desired_direction": "increase",
+       "direction_assumed": false,
+       "counts": [
+        {
+         "id": "control",
+         "exposures": 9500,
+         "conversions": 475
+        },
+        {
+         "id": "variant_a",
+         "exposures": 480,
+         "conversions": 22
+        }
+       ],
+       "arms": [
+        {
+         "id": "variant_a",
+         "lift": -8.333333333333345,
+         "ci95": [
+          -46.64081888387687,
+          29.974152217210182
+         ],
+         "ci99": [
+          -58.67790325198495,
+          42.011236585318265
+         ],
+         "p_value": 0.6711320527133224,
+         "significant": false,
+         "moved": false,
+         "harm": false,
+         "no_baseline": false
+        }
+       ],
+       "status": "analyzed"
+      }
+     ],
+     "srm": {
+      "p_value": 0.3828523091846948,
+      "tripped": false
+     },
+     "required_per_arm": 31234
+    },
+    "assessment": {
+     "verdict": "keep_running",
+     "kind": "rollout",
+     "reasons": [
+      "2 of 7 days at 5%.",
+      "480 of 1,000 treatment exposures."
+     ],
+     "next_action": {
+      "kind": "wait",
+      "summary": "Keep variant_a at 5%. 2 of 7 days at 5%."
+     },
+     "decision_draft": null,
+     "caveats": [
+      "Conversions count events within 24h of first exposure.",
+      "No guardrails declared. Ramps check time and traffic only."
+     ],
+     "progress": {
+      "per_arm_min": 480,
+      "required_per_arm": 31234,
+      "eta_days": null
+     },
+     "guardrails": [],
+     "primary": {
+      "metric": "completed_checkout",
+      "lift": -8.3,
+      "ci": [
+       -46.6,
+       30
+      ],
+      "p_value": 0.6711,
+      "significant": false
+     }
+    }
+   }
+  },
+  {
+   "name": "keep running: a rollout guardrail blocks the ramp",
+   "input": {
+    "experiment_id": "new-nav",
+    "arms": [
+     {
+      "name": "control",
+      "weight": 95,
+      "users": 57000
+     },
+     {
+      "name": "variant_a",
+      "weight": 5,
+      "users": 3000
+     }
+    ],
+    "metrics": [
+     {
+      "name": "completed_checkout",
+      "role": "primary",
+      "direction": "increase",
+      "kind": "conversion",
+      "not_analyzed": null,
+      "arms": [
+       {
+        "n": 57000,
+        "x": 2850,
+        "xx": 2850
+       },
+       {
+        "n": 3000,
+        "x": 150,
+        "xx": 150
+       }
+      ]
+     },
+     {
+      "name": "refund_requested",
+      "role": "guardrail",
+      "direction": "decrease",
+      "kind": "conversion",
+      "not_analyzed": null,
+      "arms": [
+       {
+        "n": 57000,
+        "x": 4,
+        "xx": 4
+       },
+       {
+        "n": 3000,
+        "x": 1,
+        "xx": 1
+       }
+      ]
+     },
+     {
+      "name": "plan_downgraded",
+      "role": "guardrail",
+      "direction": null,
+      "kind": "conversion",
+      "not_analyzed": "not_in_catalog",
+      "arms": [
+       {
+        "n": 57000,
+        "x": 570,
+        "xx": 570
+       },
+       {
+        "n": 3000,
+        "x": 30,
+        "xx": 30
+       }
+      ]
+     },
+     {
+      "name": "cart_abandoned",
+      "role": "guardrail",
+      "direction": null,
+      "kind": "conversion",
+      "not_analyzed": null,
+      "arms": [
+       {
+        "n": 57000,
+        "x": 570,
+        "xx": 570
+       },
+       {
+        "n": 3000,
+        "x": 31,
+        "xx": 31
+       }
+      ]
+     }
+    ],
+    "daily_rate": [
+     0,
+     0
+    ],
+    "window_days": 8,
+    "days_without_exposure": null,
+    "weights_day": "2026-11-20"
+   },
+   "expected": {
+    "analysis": {
+     "arms": [
+      {
+       "id": "control",
+       "weight": 95,
+       "is_control": true,
+       "exposures": 57000,
+       "conversions": 2850,
+       "rate": 5
+      },
+      {
+       "id": "variant_a",
+       "weight": 5,
+       "is_control": false,
+       "exposures": 3000,
+       "conversions": 150,
+       "rate": 5
+      }
+     ],
+     "analyses": [
+      {
+       "metric": "completed_checkout",
+       "role": "primary",
+       "desired_direction": "increase",
+       "direction_assumed": false,
+       "counts": [
+        {
+         "id": "control",
+         "exposures": 57000,
+         "conversions": 2850
+        },
+        {
+         "id": "variant_a",
+         "exposures": 3000,
+         "conversions": 150
+        }
+       ],
+       "arms": [
+        {
+         "id": "variant_a",
+         "lift": 0,
+         "ci95": [
+          -16.005580410661853,
+          16.005580410661853
+         ],
+         "ci99": [
+          -21.034898284043944,
+          21.034898284043944
+         ],
+         "p_value": 1,
+         "significant": false,
+         "moved": false,
+         "harm": false,
+         "no_baseline": false
+        }
+       ],
+       "status": "analyzed"
+      },
+      {
+       "metric": "refund_requested",
+       "role": "guardrail",
+       "desired_direction": "decrease",
+       "direction_assumed": false,
+       "counts": [
+        {
+         "id": "control",
+         "exposures": 57000,
+         "conversions": 4
+        },
+        {
+         "id": "variant_a",
+         "exposures": 3000,
+         "conversions": 1
+        }
+       ],
+       "arms": [
+        {
+         "id": "variant_a",
+         "lift": 375,
+         "ci95": [
+          -665.8650393975706,
+          1415.8650393975706
+         ],
+         "ci99": [
+          -992.9285392587597,
+          1742.9285392587597
+         ],
+         "p_value": 0.43237376979816355,
+         "significant": false,
+         "moved": false,
+         "harm": false,
+         "no_baseline": false
+        }
+       ],
+       "status": "analyzed"
+      },
+      {
+       "metric": "plan_downgraded",
+       "role": "guardrail",
+       "desired_direction": null,
+       "direction_assumed": false,
+       "counts": [],
+       "arms": [],
+       "status": "not_analyzed",
+       "reason": "not_in_catalog"
+      },
+      {
+       "metric": "cart_abandoned",
+       "role": "guardrail",
+       "desired_direction": null,
+       "direction_assumed": false,
+       "counts": [
+        {
+         "id": "control",
+         "exposures": 57000,
+         "conversions": 570
+        },
+        {
+         "id": "variant_a",
+         "exposures": 3000,
+         "conversions": 31
+        }
+       ],
+       "arms": [
+        {
+         "id": "variant_a",
+         "lift": 3.3333333333333304,
+         "ci95": [
+          -33.830849834799515,
+          40.49751650146617
+         ],
+         "ci99": [
+          -45.50868255698115,
+          52.17534922364781
+         ],
+         "p_value": 0.8602297042422018,
+         "significant": false,
+         "moved": false,
+         "harm": false,
+         "no_baseline": false
+        }
+       ],
+       "status": "analyzed"
+      }
+     ],
+     "srm": {
+      "p_value": 1,
+      "tripped": false
+     },
+     "required_per_arm": 31234
+    },
+    "assessment": {
+     "verdict": "keep_running",
+     "kind": "rollout",
+     "reasons": [
+      "Guardrail refund_requested blocks ramp: insufficient data.",
+      "Guardrail plan_downgraded blocks ramp: not analyzed (not in catalog).",
+      "Guardrail cart_abandoned blocks ramp: direction not set."
+     ],
+     "next_action": {
+      "kind": "wait",
+      "summary": "Keep variant_a at 5%. Guardrail refund_requested blocks ramp: insufficient data."
+     },
+     "decision_draft": null,
+     "caveats": [
+      "Conversions count events within 24h of first exposure.",
+      "Guardrail plan_downgraded not analyzed: not in catalog."
+     ],
+     "progress": {
+      "per_arm_min": 3000,
+      "required_per_arm": 31234,
+      "eta_days": null
+     },
+     "guardrails": [
+      {
+       "metric": "refund_requested",
+       "status": "insufficient_data"
+      },
+      {
+       "metric": "plan_downgraded",
+       "status": "not_analyzed",
+       "reason": "not_in_catalog"
+      },
+      {
+       "metric": "cart_abandoned",
+       "status": "clean"
+      }
+     ],
+     "primary": {
+      "metric": "completed_checkout",
+      "lift": 0,
+      "ci": [
+       -16,
+       16
+      ],
+      "p_value": 1,
+      "significant": false
+     }
+    }
+   }
+  },
+  {
+   "name": "inconclusive: the sample target with no effect",
+   "input": {
+    "experiment_id": "hero-copy",
+    "arms": [
+     {
+      "name": "control",
+      "weight": 50,
+      "users": 40000
+     },
+     {
+      "name": "variant_a",
+      "weight": 50,
+      "users": 40000
+     }
+    ],
+    "metrics": [
+     {
+      "name": "completed_checkout",
+      "role": "primary",
+      "direction": "increase",
+      "kind": "conversion",
+      "not_analyzed": null,
+      "arms": [
+       {
+        "n": 40000,
+        "x": 2000,
+        "xx": 2000
+       },
+       {
+        "n": 40000,
+        "x": 2010,
+        "xx": 2010
+       }
+      ]
+     },
+     {
+      "name": "refund_requested",
+      "role": "guardrail",
+      "direction": "decrease",
+      "kind": "conversion",
+      "not_analyzed": null,
+      "arms": [
+       {
+        "n": 40000,
+        "x": 400,
+        "xx": 400
+       },
+       {
+        "n": 40000,
+        "x": 395,
+        "xx": 395
+       }
+      ]
+     }
+    ],
+    "daily_rate": [
+     0,
+     0
+    ],
+    "window_days": 21,
+    "days_without_exposure": null,
+    "weights_day": "2026-11-20"
+   },
+   "expected": {
+    "analysis": {
+     "arms": [
+      {
+       "id": "control",
+       "weight": 50,
+       "is_control": true,
+       "exposures": 40000,
+       "conversions": 2000,
+       "rate": 5
+      },
+      {
+       "id": "variant_a",
+       "weight": 50,
+       "is_control": false,
+       "exposures": 40000,
+       "conversions": 2010,
+       "rate": 5.025
+      }
+     ],
+     "analyses": [
+      {
+       "metric": "completed_checkout",
+       "role": "primary",
+       "desired_direction": "increase",
+       "direction_assumed": false,
+       "counts": [
+        {
+         "id": "control",
+         "exposures": 40000,
+         "conversions": 2000
+        },
+        {
+         "id": "variant_a",
+         "exposures": 40000,
+         "conversions": 2010
+        }
+       ],
+       "arms": [
+        {
+         "id": "variant_a",
+         "lift": 0.5000000000000004,
+         "ci95": [
+          -5.563341672726805,
+          6.563341672726805
+         ],
+         "ci99": [
+          -7.468581711804299,
+          8.468581711804301
+         ],
+         "p_value": 0.8712840523137236,
+         "significant": false,
+         "moved": false,
+         "harm": false,
+         "no_baseline": false
+        }
+       ],
+       "status": "analyzed"
+      },
+      {
+       "metric": "refund_requested",
+       "role": "guardrail",
+       "desired_direction": "decrease",
+       "direction_assumed": false,
+       "counts": [
+        {
+         "id": "control",
+         "exposures": 40000,
+         "conversions": 400
+        },
+        {
+         "id": "variant_a",
+         "exposures": 40000,
+         "conversions": 395
+        }
+       ],
+       "arms": [
+        {
+         "id": "variant_a",
+         "lift": -1.250000000000001,
+         "ci95": [
+          -14.910828435938337,
+          12.410828435938333
+         ],
+         "ci99": [
+          -19.203371839881655,
+          16.703371839881655
+         ],
+         "p_value": 0.8585523456846671,
+         "significant": false,
+         "moved": false,
+         "harm": false,
+         "no_baseline": false
+        }
+       ],
+       "status": "analyzed"
+      }
+     ],
+     "srm": {
+      "p_value": 1,
+      "tripped": false
+     },
+     "required_per_arm": 31234
+    },
+    "assessment": {
+     "verdict": "conclude_inconclusive",
+     "kind": "experiment",
+     "reasons": [
+      "Sample target reached with no significant effect."
+     ],
+     "next_action": {
+      "kind": "conclude",
+      "summary": "Conclude as inconclusive.",
+      "command": "dif conclude hero-copy --decision 'Inconclusive after 21d. variant_a +0.5% completed_checkout (95% CI -5.6% to +6.6%). No effect larger than ±6.6% likely. Next: abandon or test a bolder change.'",
+      "file": "dif/experiments/active/hero-copy.md"
+     },
+     "decision_draft": "Inconclusive after 21d. variant_a +0.5% completed_checkout (95% CI -5.6% to +6.6%). No effect larger than ±6.6% likely. Next: abandon or test a bolder change.",
+     "caveats": [
+      "Conversions count events within 24h of first exposure."
+     ],
+     "progress": {
+      "per_arm_min": 40000,
+      "required_per_arm": 31234,
+      "eta_days": 0
+     },
+     "guardrails": [
+      {
+       "metric": "refund_requested",
+       "status": "clean"
+      }
+     ],
+     "primary": {
+      "metric": "completed_checkout",
+      "lift": 0.5,
+      "ci": [
+       -5.6,
+       6.6
+      ],
+      "p_value": 0.8713,
+      "significant": false
+     }
+    }
+   }
+  },
+  {
+   "name": "inconclusive: past the day cap",
+   "input": {
+    "experiment_id": "hero-copy",
+    "arms": [
+     {
+      "name": "control",
+      "weight": 50,
+      "users": 4000
+     },
+     {
+      "name": "variant_a",
+      "weight": 50,
+      "users": 4000
+     }
+    ],
+    "metrics": [
+     {
+      "name": "completed_checkout",
+      "role": "primary",
+      "direction": "increase",
+      "kind": "conversion",
+      "not_analyzed": null,
+      "arms": [
+       {
+        "n": 4000,
+        "x": 200,
+        "xx": 200
+       },
+       {
+        "n": 4000,
+        "x": 205,
+        "xx": 205
+       }
+      ]
+     }
+    ],
+    "daily_rate": [
+     0,
+     0
+    ],
+    "window_days": 43,
+    "days_without_exposure": null,
+    "weights_day": "2026-11-20"
+   },
+   "expected": {
+    "analysis": {
+     "arms": [
+      {
+       "id": "control",
+       "weight": 50,
+       "is_control": true,
+       "exposures": 4000,
+       "conversions": 200,
+       "rate": 5
+      },
+      {
+       "id": "variant_a",
+       "weight": 50,
+       "is_control": false,
+       "exposures": 4000,
+       "conversions": 205,
+       "rate": 5.125
+      }
+     ],
+     "analyses": [
+      {
+       "metric": "completed_checkout",
+       "role": "primary",
+       "desired_direction": "increase",
+       "direction_assumed": false,
+       "counts": [
+        {
+         "id": "control",
+         "exposures": 4000,
+         "conversions": 200
+        },
+        {
+         "id": "variant_a",
+         "exposures": 4000,
+         "conversions": 205
+        }
+       ],
+       "arms": [
+        {
+         "id": "variant_a",
+         "lift": 2.4999999999999885,
+         "ci95": [
+          -16.9572963711186,
+          21.957296371118577
+         ],
+         "ci99": [
+          -23.071222008065412,
+          28.07122200806539
+         ],
+         "p_value": 0.7987544391087522,
+         "significant": false,
+         "moved": false,
+         "harm": false,
+         "no_baseline": false
+        }
+       ],
+       "status": "analyzed"
+      }
+     ],
+     "srm": {
+      "p_value": 1,
+      "tripped": false
+     },
+     "required_per_arm": 31234
+    },
+    "assessment": {
+     "verdict": "conclude_inconclusive",
+     "kind": "experiment",
+     "reasons": [
+      "43 days at current weights, past the 42-day cap, sample target not reached."
+     ],
+     "next_action": {
+      "kind": "conclude",
+      "summary": "Conclude as inconclusive.",
+      "command": "dif conclude hero-copy --decision 'Inconclusive after 43d. variant_a +2.5% completed_checkout (95% CI -17.0% to +22.0%). No effect larger than ±22.0% likely. Next: re-run on a higher-traffic surface or abandon.'",
+      "file": "dif/experiments/active/hero-copy.md"
+     },
+     "decision_draft": "Inconclusive after 43d. variant_a +2.5% completed_checkout (95% CI -17.0% to +22.0%). No effect larger than ±22.0% likely. Next: re-run on a higher-traffic surface or abandon.",
+     "caveats": [
+      "Conversions count events within 24h of first exposure."
+     ],
+     "progress": {
+      "per_arm_min": 4000,
+      "required_per_arm": 31234,
+      "eta_days": null
+     },
+     "guardrails": [],
+     "primary": {
+      "metric": "completed_checkout",
+      "lift": 2.5,
+      "ci": [
+       -17,
+       22
+      ],
+      "p_value": 0.7988,
+      "significant": false
+     }
+    }
+   }
+  },
+  {
+   "name": "inconclusive: past the day cap with no baseline",
+   "input": {
+    "experiment_id": "hero-copy",
+    "arms": [
+     {
+      "name": "control",
+      "weight": 50,
+      "users": 400
+     },
+     {
+      "name": "variant_a",
+      "weight": 50,
+      "users": 400
+     }
+    ],
+    "metrics": [
+     {
+      "name": "completed_checkout",
+      "role": "primary",
+      "direction": "increase",
+      "kind": "conversion",
+      "not_analyzed": null,
+      "arms": [
+       {
+        "n": 400,
+        "x": 0,
+        "xx": 0
+       },
+       {
+        "n": 400,
+        "x": 3,
+        "xx": 3
+       }
+      ]
+     }
+    ],
+    "daily_rate": [
+     0,
+     0
+    ],
+    "window_days": 50,
+    "days_without_exposure": null,
+    "weights_day": "2026-11-20"
+   },
+   "expected": {
+    "analysis": {
+     "arms": [
+      {
+       "id": "control",
+       "weight": 50,
+       "is_control": true,
+       "exposures": 400,
+       "conversions": 0,
+       "rate": 0
+      },
+      {
+       "id": "variant_a",
+       "weight": 50,
+       "is_control": false,
+       "exposures": 400,
+       "conversions": 3,
+       "rate": 0.75
+      }
+     ],
+     "analyses": [
+      {
+       "metric": "completed_checkout",
+       "role": "primary",
+       "desired_direction": "increase",
+       "direction_assumed": false,
+       "counts": [
+        {
+         "id": "control",
+         "exposures": 400,
+         "conversions": 0
+        },
+        {
+         "id": "variant_a",
+         "exposures": 400,
+         "conversions": 3
+        }
+       ],
+       "arms": [
+        {
+         "id": "variant_a",
+         "lift": 0,
+         "ci95": [
+          0,
+          0
+         ],
+         "ci99": [
+          0,
+          0
+         ],
+         "p_value": 0.0824916878090684,
+         "significant": false,
+         "moved": false,
+         "harm": false,
+         "no_baseline": true
+        }
+       ],
+       "status": "analyzed"
+      }
+     ],
+     "srm": {
+      "p_value": 1,
+      "tripped": false
+     },
+     "required_per_arm": null
+    },
+    "assessment": {
+     "verdict": "conclude_inconclusive",
+     "kind": "experiment",
+     "reasons": [
+      "50 days at current weights, past the 42-day cap, sample target not reached."
+     ],
+     "next_action": {
+      "kind": "conclude",
+      "summary": "Conclude as inconclusive.",
+      "command": "dif conclude hero-copy --decision 'Inconclusive after 50d. Not enough data on completed_checkout. Next: re-run on a higher-traffic surface or abandon.'",
+      "file": "dif/experiments/active/hero-copy.md"
+     },
+     "decision_draft": "Inconclusive after 50d. Not enough data on completed_checkout. Next: re-run on a higher-traffic surface or abandon.",
+     "caveats": [
+      "Conversions count events within 24h of first exposure."
+     ],
+     "progress": {
+      "per_arm_min": 400,
+      "required_per_arm": null,
+      "eta_days": null
+     },
+     "guardrails": [],
+     "primary": {
+      "metric": "completed_checkout",
+      "lift": null,
+      "ci": null,
+      "p_value": 0.0825,
+      "significant": false
+     }
+    }
+   }
+  },
+  {
+   "name": "investigate: sample ratio mismatch",
+   "input": {
+    "experiment_id": "checkout-cta",
+    "arms": [
+     {
+      "name": "control",
+      "weight": 50,
+      "users": 10000
+     },
+     {
+      "name": "variant_a",
+      "weight": 50,
+      "users": 9000
+     }
+    ],
+    "metrics": [
+     {
+      "name": "completed_checkout",
+      "role": "primary",
+      "direction": "increase",
+      "kind": "conversion",
+      "not_analyzed": null,
+      "arms": [
+       {
+        "n": 10000,
+        "x": 500,
+        "xx": 500
+       },
+       {
+        "n": 9000,
+        "x": 470,
+        "xx": 470
+       }
+      ]
+     }
+    ],
+    "daily_rate": [
+     0,
+     0
+    ],
+    "window_days": 5,
+    "days_without_exposure": null,
+    "weights_day": "2026-11-20"
+   },
+   "expected": {
+    "analysis": {
+     "arms": [
+      {
+       "id": "control",
+       "weight": 50,
+       "is_control": true,
+       "exposures": 10000,
+       "conversions": 500,
+       "rate": 5
+      },
+      {
+       "id": "variant_a",
+       "weight": 50,
+       "is_control": false,
+       "exposures": 9000,
+       "conversions": 470,
+       "rate": 5.222222222222222
+      }
+     ],
+     "analyses": [
+      {
+       "metric": "completed_checkout",
+       "role": "primary",
+       "desired_direction": "increase",
+       "direction_assumed": false,
+       "counts": [
+        {
+         "id": "control",
+         "exposures": 10000,
+         "conversions": 500
+        },
+        {
+         "id": "variant_a",
+         "exposures": 9000,
+         "conversions": 470
+        }
+       ],
+       "arms": [
+        {
+         "id": "variant_a",
+         "lift": 4.4444444444444455,
+         "ci95": [
+          -8.367296429487418,
+          17.25618531837631
+         ],
+         "ci99": [
+          -12.393037184473318,
+          21.28192607336221
+         ],
+         "p_value": 0.4876273929206794,
+         "significant": false,
+         "moved": false,
+         "harm": false,
+         "no_baseline": false
+        }
+       ],
+       "status": "analyzed"
+      }
+     ],
+     "srm": {
+      "p_value": 4.02367219068424e-13,
+      "tripped": true
+     },
+     "required_per_arm": 31234
+    },
+    "assessment": {
+     "verdict": "investigate",
+     "kind": "experiment",
+     "reasons": [
+      "Sample ratio mismatch (p<0.001). Check assignment and exposure logging."
+     ],
+     "next_action": {
+      "kind": "fix_instrumentation",
+      "summary": "Sample ratio mismatch (p<0.001). Check assignment and exposure logging."
+     },
+     "decision_draft": null,
+     "caveats": [
+      "Conversions count events within 24h of first exposure."
+     ],
+     "progress": {
+      "per_arm_min": 9000,
+      "required_per_arm": 31234,
+      "eta_days": null
+     },
+     "guardrails": [],
+     "primary": {
+      "metric": "completed_checkout",
+      "lift": 4.4,
+      "ci": [
+       -8.4,
+       17.3
+      ],
+      "p_value": 0.4876,
+      "significant": false
+     }
+    }
+   }
+  },
+  {
+   "name": "investigate: no exposures after activation",
+   "input": {
+    "experiment_id": "checkout-cta",
+    "arms": [
+     {
+      "name": "control",
+      "weight": 50,
+      "users": 0
+     },
+     {
+      "name": "variant_a",
+      "weight": 50,
+      "users": 0
+     }
+    ],
+    "metrics": [
+     {
+      "name": "completed_checkout",
+      "role": "primary",
+      "direction": "increase",
+      "kind": "conversion",
+      "not_analyzed": null,
+      "arms": [
+       {
+        "n": 0,
+        "x": 0,
+        "xx": 0
+       },
+       {
+        "n": 0,
+        "x": 0,
+        "xx": 0
+       }
+      ]
+     }
+    ],
+    "daily_rate": [
+     0,
+     0
+    ],
+    "window_days": 0,
+    "days_without_exposure": 5,
+    "weights_day": "2026-11-20"
+   },
+   "expected": {
+    "analysis": {
+     "arms": [
+      {
+       "id": "control",
+       "weight": 50,
+       "is_control": true,
+       "exposures": 0,
+       "conversions": 0,
+       "rate": 0
+      },
+      {
+       "id": "variant_a",
+       "weight": 50,
+       "is_control": false,
+       "exposures": 0,
+       "conversions": 0,
+       "rate": 0
+      }
+     ],
+     "analyses": [
+      {
+       "metric": "completed_checkout",
+       "role": "primary",
+       "desired_direction": "increase",
+       "direction_assumed": false,
+       "counts": [
+        {
+         "id": "control",
+         "exposures": 0,
+         "conversions": 0
+        },
+        {
+         "id": "variant_a",
+         "exposures": 0,
+         "conversions": 0
+        }
+       ],
+       "arms": [],
+       "status": "insufficient_data"
+      }
+     ],
+     "srm": {
+      "p_value": null,
+      "tripped": false
+     },
+     "required_per_arm": null
+    },
+    "assessment": {
+     "verdict": "investigate",
+     "kind": "experiment",
+     "reasons": [
+      "No exposures 5 days after activation. Check the dif() call site and events sink."
+     ],
+     "next_action": {
+      "kind": "fix_instrumentation",
+      "summary": "No exposures 5 days after activation. Check the dif() call site and events sink."
+     },
+     "decision_draft": null,
+     "caveats": [
+      "Conversions count events within 24h of first exposure."
+     ],
+     "progress": {
+      "per_arm_min": 0,
+      "required_per_arm": null,
+      "eta_days": null
+     },
+     "guardrails": [],
+     "primary": {
+      "metric": "completed_checkout",
+      "lift": null,
+      "ci": null,
+      "p_value": null,
+      "significant": false
+     }
+    }
+   }
+  },
+  {
+   "name": "keep running: no exposures yet, inside the grace period",
+   "input": {
+    "experiment_id": "checkout-cta",
+    "arms": [
+     {
+      "name": "control",
+      "weight": 50,
+      "users": 0
+     },
+     {
+      "name": "variant_a",
+      "weight": 50,
+      "users": 0
+     }
+    ],
+    "metrics": [
+     {
+      "name": "completed_checkout",
+      "role": "primary",
+      "direction": "increase",
+      "kind": "conversion",
+      "not_analyzed": null,
+      "arms": [
+       {
+        "n": 0,
+        "x": 0,
+        "xx": 0
+       },
+       {
+        "n": 0,
+        "x": 0,
+        "xx": 0
+       }
+      ]
+     }
+    ],
+    "daily_rate": [
+     0,
+     0
+    ],
+    "window_days": 0,
+    "days_without_exposure": 1,
+    "weights_day": "2026-11-20"
+   },
+   "expected": {
+    "analysis": {
+     "arms": [
+      {
+       "id": "control",
+       "weight": 50,
+       "is_control": true,
+       "exposures": 0,
+       "conversions": 0,
+       "rate": 0
+      },
+      {
+       "id": "variant_a",
+       "weight": 50,
+       "is_control": false,
+       "exposures": 0,
+       "conversions": 0,
+       "rate": 0
+      }
+     ],
+     "analyses": [
+      {
+       "metric": "completed_checkout",
+       "role": "primary",
+       "desired_direction": "increase",
+       "direction_assumed": false,
+       "counts": [
+        {
+         "id": "control",
+         "exposures": 0,
+         "conversions": 0
+        },
+        {
+         "id": "variant_a",
+         "exposures": 0,
+         "conversions": 0
+        }
+       ],
+       "arms": [],
+       "status": "insufficient_data"
+      }
+     ],
+     "srm": {
+      "p_value": null,
+      "tripped": false
+     },
+     "required_per_arm": null
+    },
+    "assessment": {
+     "verdict": "keep_running",
+     "kind": "experiment",
+     "reasons": [
+      "0 of 7 days.",
+      "No sample target yet."
+     ],
+     "next_action": {
+      "kind": "wait",
+      "summary": "Keep running."
+     },
+     "decision_draft": null,
+     "caveats": [
+      "Conversions count events within 24h of first exposure.",
+      "Fixed-horizon test. Calls before the sample target are not made."
+     ],
+     "progress": {
+      "per_arm_min": 0,
+      "required_per_arm": null,
+      "eta_days": null
+     },
+     "guardrails": [],
+     "primary": {
+      "metric": "completed_checkout",
+      "lift": null,
+      "ci": null,
+      "p_value": null,
+      "significant": false
+     }
+    }
+   }
+  },
+  {
+   "name": "investigate: an arm has no exposures",
+   "input": {
+    "experiment_id": "checkout-cta",
+    "arms": [
+     {
+      "name": "control",
+      "weight": 34,
+      "users": 600
+     },
+     {
+      "name": "variant_a",
+      "weight": 33,
+      "users": 590
+     },
+     {
+      "name": "variant_b",
+      "weight": 33,
+      "users": 0
+     }
+    ],
+    "metrics": [
+     {
+      "name": "completed_checkout",
+      "role": "primary",
+      "direction": "increase",
+      "kind": "conversion",
+      "not_analyzed": null,
+      "arms": [
+       {
+        "n": 600,
+        "x": 30,
+        "xx": 30
+       },
+       {
+        "n": 590,
+        "x": 33,
+        "xx": 33
+       },
+       {
+        "n": 0,
+        "x": 0,
+        "xx": 0
+       }
+      ]
+     }
+    ],
+    "daily_rate": [
+     0,
+     0,
+     0
+    ],
+    "window_days": 2,
+    "days_without_exposure": null,
+    "weights_day": "2026-11-20"
+   },
+   "expected": {
+    "analysis": {
+     "arms": [
+      {
+       "id": "control",
+       "weight": 34,
+       "is_control": true,
+       "exposures": 600,
+       "conversions": 30,
+       "rate": 5
+      },
+      {
+       "id": "variant_a",
+       "weight": 33,
+       "is_control": false,
+       "exposures": 590,
+       "conversions": 33,
+       "rate": 5.593220338983051
+      },
+      {
+       "id": "variant_b",
+       "weight": 33,
+       "is_control": false,
+       "exposures": 0,
+       "conversions": 0,
+       "rate": 0
+      }
+     ],
+     "analyses": [
+      {
+       "metric": "completed_checkout",
+       "role": "primary",
+       "desired_direction": "increase",
+       "direction_assumed": false,
+       "counts": [
+        {
+         "id": "control",
+         "exposures": 600,
+         "conversions": 30
+        },
+        {
+         "id": "variant_a",
+         "exposures": 590,
+         "conversions": 33
+        },
+        {
+         "id": "variant_b",
+         "exposures": 0,
+         "conversions": 0
+        }
+       ],
+       "arms": [
+        {
+         "id": "variant_a",
+         "lift": 11.86440677966101,
+         "ci95": [
+          -42.00881751918574,
+          65.73763107850776
+         ],
+         "ci99": [
+          -58.93701149348401,
+          82.66582505280603
+         ],
+         "p_value": 0.6481077094663154,
+         "significant": false,
+         "moved": false,
+         "harm": false,
+         "no_baseline": false
+        }
+       ],
+       "status": "analyzed"
+      }
+     ],
+     "srm": {
+      "p_value": 5.121292865353564e-128,
+      "tripped": true
+     },
+     "required_per_arm": 37824
+    },
+    "assessment": {
+     "verdict": "investigate",
+     "kind": "experiment",
+     "reasons": [
+      "Sample ratio mismatch (p<0.001). Check assignment and exposure logging.",
+      "Arm variant_b has no exposures. Check its branch."
+     ],
+     "next_action": {
+      "kind": "fix_instrumentation",
+      "summary": "Sample ratio mismatch (p<0.001). Check assignment and exposure logging."
+     },
+     "decision_draft": null,
+     "caveats": [
+      "Conversions count events within 24h of first exposure."
+     ],
+     "progress": {
+      "per_arm_min": 0,
+      "required_per_arm": 37824,
+      "eta_days": null
+     },
+     "guardrails": [],
+     "primary": {
+      "metric": "completed_checkout",
+      "lift": 11.9,
+      "ci": [
+       -42,
+       65.7
+      ],
+      "p_value": 0.6481,
+      "significant": false
+     }
+    }
+   }
+  },
+  {
+   "name": "investigate: the primary metric is not analyzed",
+   "input": {
+    "experiment_id": "checkout-cta",
+    "arms": [
+     {
+      "name": "control",
+      "weight": 50,
+      "users": 5000
+     },
+     {
+      "name": "variant_a",
+      "weight": 50,
+      "users": 5000
+     }
+    ],
+    "metrics": [
+     {
+      "name": "completed_checkout",
+      "role": "primary",
+      "direction": null,
+      "kind": "conversion",
+      "not_analyzed": "not_in_catalog",
+      "arms": [
+       {
+        "n": 5000,
+        "x": 250,
+        "xx": 250
+       },
+       {
+        "n": 5000,
+        "x": 260,
+        "xx": 260
+       }
+      ]
+     }
+    ],
+    "daily_rate": [
+     0,
+     0
+    ],
+    "window_days": 4,
+    "days_without_exposure": null,
+    "weights_day": "2026-11-20"
+   },
+   "expected": {
+    "analysis": {
+     "arms": [
+      {
+       "id": "control",
+       "weight": 50,
+       "is_control": true,
+       "exposures": 5000,
+       "conversions": 250,
+       "rate": 5
+      },
+      {
+       "id": "variant_a",
+       "weight": 50,
+       "is_control": false,
+       "exposures": 5000,
+       "conversions": 260,
+       "rate": 5.2
+      }
+     ],
+     "analyses": [
+      {
+       "metric": "completed_checkout",
+       "role": "primary",
+       "desired_direction": "increase",
+       "direction_assumed": true,
+       "counts": [],
+       "arms": [],
+       "status": "not_analyzed",
+       "reason": "not_in_catalog"
+      }
+     ],
+     "srm": {
+      "p_value": 1,
+      "tripped": false
+     },
+     "required_per_arm": 31234
+    },
+    "assessment": {
+     "verdict": "investigate",
+     "kind": "experiment",
+     "reasons": [
+      "Primary metric completed_checkout not analyzed: not_in_catalog."
+     ],
+     "next_action": {
+      "kind": "fix_instrumentation",
+      "summary": "Primary metric completed_checkout not analyzed: not_in_catalog."
+     },
+     "decision_draft": null,
+     "caveats": [
+      "Conversions count events within 24h of first exposure.",
+      "Primary metric direction assumed \"increase\". Set it in Metrics."
+     ],
+     "progress": {
+      "per_arm_min": 5000,
+      "required_per_arm": 31234,
+      "eta_days": null
+     },
+     "guardrails": [],
+     "primary": {
+      "metric": "completed_checkout",
+      "lift": null,
+      "ci": null,
+      "p_value": null,
+      "significant": false
+     }
+    }
+   }
+  },
+  {
+   "name": "ship: three arms, the larger winner",
+   "input": {
+    "experiment_id": "plan-cards",
+    "arms": [
+     {
+      "name": "control",
+      "weight": 34,
+      "users": 50000
+     },
+     {
+      "name": "annual_first",
+      "weight": 33,
+      "users": 48500
+     },
+     {
+      "name": "three_tiers",
+      "weight": 33,
+      "users": 48600
+     }
+    ],
+    "metrics": [
+     {
+      "name": "completed_checkout",
+      "role": "primary",
+      "direction": "increase",
+      "kind": "conversion",
+      "not_analyzed": null,
+      "arms": [
+       {
+        "n": 50000,
+        "x": 2500,
+        "xx": 2500
+       },
+       {
+        "n": 48500,
+        "x": 2700,
+        "xx": 2700
+       },
+       {
+        "n": 48600,
+        "x": 2850,
+        "xx": 2850
+       }
+      ]
+     },
+     {
+      "name": "refund_requested",
+      "role": "guardrail",
+      "direction": "decrease",
+      "kind": "conversion",
+      "not_analyzed": null,
+      "arms": [
+       {
+        "n": 50000,
+        "x": 500,
+        "xx": 500
+       },
+       {
+        "n": 48500,
+        "x": 480,
+        "xx": 480
+       },
+       {
+        "n": 48600,
+        "x": 470,
+        "xx": 470
+       }
+      ]
+     }
+    ],
+    "daily_rate": [
+     0,
+     0,
+     0
+    ],
+    "window_days": 28,
+    "days_without_exposure": null,
+    "weights_day": "2026-11-20"
+   },
+   "expected": {
+    "analysis": {
+     "arms": [
+      {
+       "id": "control",
+       "weight": 34,
+       "is_control": true,
+       "exposures": 50000,
+       "conversions": 2500,
+       "rate": 5
+      },
+      {
+       "id": "annual_first",
+       "weight": 33,
+       "is_control": false,
+       "exposures": 48500,
+       "conversions": 2700,
+       "rate": 5.567010309278351
+      },
+      {
+       "id": "three_tiers",
+       "weight": 33,
+       "is_control": false,
+       "exposures": 48600,
+       "conversions": 2850,
+       "rate": 5.864197530864197
+      }
+     ],
+     "analyses": [
+      {
+       "metric": "completed_checkout",
+       "role": "primary",
+       "desired_direction": "increase",
+       "direction_assumed": false,
+       "counts": [
+        {
+         "id": "control",
+         "exposures": 50000,
+         "conversions": 2500
+        },
+        {
+         "id": "annual_first",
+         "exposures": 48500,
+         "conversions": 2700
+        },
+        {
+         "id": "three_tiers",
+         "exposures": 48600,
+         "conversions": 2850
+        }
+       ],
+       "arms": [
+        {
+         "id": "annual_first",
+         "lift": 11.34020618556701,
+         "ci95": [
+          5.445093494807506,
+          17.235318876326517
+         ],
+         "ci99": [
+          3.592714833082213,
+          19.08769753805181
+         ],
+         "p_value": 0.00007016122959480407,
+         "significant": true,
+         "moved": true,
+         "harm": false,
+         "no_baseline": false
+        },
+        {
+         "id": "three_tiers",
+         "lift": 17.28395061728394,
+         "ci95": [
+          11.157452410465691,
+          23.410448824102186
+         ],
+         "ci99": [
+          9.232367150060554,
+          25.335534084507323
+         ],
+         "p_value": 2.182064766381169e-9,
+         "significant": true,
+         "moved": true,
+         "harm": false,
+         "no_baseline": false
+        }
+       ],
+       "status": "analyzed"
+      },
+      {
+       "metric": "refund_requested",
+       "role": "guardrail",
+       "desired_direction": "decrease",
+       "direction_assumed": false,
+       "counts": [
+        {
+         "id": "control",
+         "exposures": 50000,
+         "conversions": 500
+        },
+        {
+         "id": "annual_first",
+         "exposures": 48500,
+         "conversions": 480
+        },
+        {
+         "id": "three_tiers",
+         "exposures": 48600,
+         "conversions": 470
+        }
+       ],
+       "arms": [
+        {
+         "id": "annual_first",
+         "lift": -1.0309278350515565,
+         "ci95": [
+          -13.364490723370402,
+          11.302635053267288
+         ],
+         "ci99": [
+          -17.239977065332994,
+          15.17812139522988
+         ],
+         "p_value": 0.870523063839584,
+         "significant": false,
+         "moved": false,
+         "harm": false,
+         "no_baseline": false
+        },
+        {
+         "id": "three_tiers",
+         "lift": -3.2921810699588527,
+         "ci95": [
+          -15.409899021221186,
+          8.825536881303481
+         ],
+         "ci99": [
+          -19.217561968344924,
+          12.633199828427218
+         ],
+         "p_value": 0.6004338621831704,
+         "significant": false,
+         "moved": false,
+         "harm": false,
+         "no_baseline": false
+        }
+       ],
+       "status": "analyzed"
+      }
+     ],
+     "srm": {
+      "p_value": 0.9469872996772196,
+      "tripped": false
+     },
+     "required_per_arm": 37824
+    },
+    "assessment": {
+     "verdict": "ship",
+     "kind": "experiment",
+     "reasons": [
+      "three_tiers +17.3% completed_checkout (95% CI +11.2% to +23.4%), p<0.001.",
+      "Sample target reached: 48,500 of 37,824 per arm.",
+      "Guardrails: refund_requested clean."
+     ],
+     "next_action": {
+      "kind": "conclude",
+      "summary": "Conclude and ship three_tiers.",
+      "command": "dif conclude plan-cards --decision 'Shipped three_tiers. +17.3% completed_checkout (95% CI +11.2% to +23.4%), p<0.001 over 28d. Guardrails: refund_requested clean.'",
+      "file": "dif/experiments/active/plan-cards.md"
+     },
+     "decision_draft": "Shipped three_tiers. +17.3% completed_checkout (95% CI +11.2% to +23.4%), p<0.001 over 28d. Guardrails: refund_requested clean.",
+     "caveats": [
+      "Conversions count events within 24h of first exposure."
+     ],
+     "progress": {
+      "per_arm_min": 48500,
+      "required_per_arm": 37824,
+      "eta_days": 0
+     },
+     "guardrails": [
+      {
+       "metric": "refund_requested",
+       "status": "clean"
+      }
+     ],
+     "primary": {
+      "metric": "completed_checkout",
+      "lift": 17.3,
+      "ci": [
+       11.2,
+       23.4
+      ],
+      "p_value": 0,
+      "significant": true
+     }
+    }
+   }
+  },
+  {
+   "name": "three arms, one at weight 0",
+   "input": {
+    "experiment_id": "plan-cards",
+    "arms": [
+     {
+      "name": "control",
+      "weight": 50,
+      "users": 30000
+     },
+     {
+      "name": "annual_first",
+      "weight": 0,
+      "users": 4000
+     },
+     {
+      "name": "three_tiers",
+      "weight": 50,
+      "users": 30100
+     }
+    ],
+    "metrics": [
+     {
+      "name": "completed_checkout",
+      "role": "primary",
+      "direction": "increase",
+      "kind": "conversion",
+      "not_analyzed": null,
+      "arms": [
+       {
+        "n": 30000,
+        "x": 1500,
+        "xx": 1500
+       },
+       {
+        "n": 4000,
+        "x": 190,
+        "xx": 190
+       },
+       {
+        "n": 30100,
+        "x": 1520,
+        "xx": 1520
+       }
+      ]
+     }
+    ],
+    "daily_rate": [
+     0,
+     0,
+     0
+    ],
+    "window_days": 12,
+    "days_without_exposure": null,
+    "weights_day": "2026-11-20"
+   },
+   "expected": {
+    "analysis": {
+     "arms": [
+      {
+       "id": "control",
+       "weight": 50,
+       "is_control": true,
+       "exposures": 30000,
+       "conversions": 1500,
+       "rate": 5
+      },
+      {
+       "id": "annual_first",
+       "weight": 0,
+       "is_control": false,
+       "exposures": 4000,
+       "conversions": 190,
+       "rate": 4.75
+      },
+      {
+       "id": "three_tiers",
+       "weight": 50,
+       "is_control": false,
+       "exposures": 30100,
+       "conversions": 1520,
+       "rate": 5.04983388704319
+      }
+     ],
+     "analyses": [
+      {
+       "metric": "completed_checkout",
+       "role": "primary",
+       "desired_direction": "increase",
+       "direction_assumed": false,
+       "counts": [
+        {
+         "id": "control",
+         "exposures": 30000,
+         "conversions": 1500
+        },
+        {
+         "id": "three_tiers",
+         "exposures": 30100,
+         "conversions": 1520
+        }
+       ],
+       "arms": [
+        {
+         "id": "three_tiers",
+         "lift": 0.9966777408637884,
+         "ci95": [
+          -6.024398226322372,
+          8.017753708049948
+         ],
+         "ci99": [
+          -8.230580191996095,
+          10.223935673723672
+         ],
+         "p_value": 0.779774673490088,
+         "significant": false,
+         "moved": false,
+         "harm": false,
+         "no_baseline": false
+        }
+       ],
+       "status": "analyzed"
+      }
+     ],
+     "srm": {
+      "p_value": 0.6833408460896276,
+      "tripped": false
+     },
+     "required_per_arm": 31234
+    },
+    "assessment": {
+     "verdict": "keep_running",
+     "kind": "experiment",
+     "reasons": [
+      "30,000 of 31,234 per arm (96%)."
+     ],
+     "next_action": {
+      "kind": "wait",
+      "summary": "Keep running."
+     },
+     "decision_draft": null,
+     "caveats": [
+      "Conversions count events within 24h of first exposure.",
+      "Fixed-horizon test. Calls before the sample target are not made."
+     ],
+     "progress": {
+      "per_arm_min": 30000,
+      "required_per_arm": 31234,
+      "eta_days": null
+     },
+     "guardrails": [],
+     "primary": {
+      "metric": "completed_checkout",
+      "lift": 1,
+      "ci": [
+       -6,
+       8
+      ],
+      "p_value": 0.7798,
+      "significant": false
+     }
+    }
+   }
+  },
+  {
+   "name": "ship: the direction is decrease",
+   "input": {
+    "experiment_id": "fewer-errors",
+    "arms": [
+     {
+      "name": "control",
+      "weight": 50,
+      "users": 40000
+     },
+     {
+      "name": "variant_a",
+      "weight": 50,
+      "users": 40000
+     }
+    ],
+    "metrics": [
+     {
+      "name": "form_error",
+      "role": "primary",
+      "direction": "decrease",
+      "kind": "conversion",
+      "not_analyzed": null,
+      "arms": [
+       {
+        "n": 40000,
+        "x": 2000,
+        "xx": 2000
+       },
+       {
+        "n": 40000,
+        "x": 1700,
+        "xx": 1700
+       }
+      ]
+     }
+    ],
+    "daily_rate": [
+     0,
+     0
+    ],
+    "window_days": 14,
+    "days_without_exposure": null,
+    "weights_day": "2026-11-20"
+   },
+   "expected": {
+    "analysis": {
+     "arms": [
+      {
+       "id": "control",
+       "weight": 50,
+       "is_control": true,
+       "exposures": 40000,
+       "conversions": 2000,
+       "rate": 5
+      },
+      {
+       "id": "variant_a",
+       "weight": 50,
+       "is_control": false,
+       "exposures": 40000,
+       "conversions": 1700,
+       "rate": 4.25
+      }
+     ],
+     "analyses": [
+      {
+       "metric": "form_error",
+       "role": "primary",
+       "desired_direction": "decrease",
+       "direction_assumed": false,
+       "counts": [
+        {
+         "id": "control",
+         "exposures": 40000,
+         "conversions": 2000
+        },
+        {
+         "id": "variant_a",
+         "exposures": 40000,
+         "conversions": 1700
+        }
+       ],
+       "arms": [
+        {
+         "id": "variant_a",
+         "lift": -15,
+         "ci95": [
+          -20.368096817012685,
+          -9.631903182987315
+         ],
+         "ci99": [
+          -22.05487508903731,
+          -7.94512491096269
+         ],
+         "p_value": 4.39782639215411e-7,
+         "significant": true,
+         "moved": true,
+         "harm": false,
+         "no_baseline": false
+        }
+       ],
+       "status": "analyzed"
+      }
+     ],
+     "srm": {
+      "p_value": 1,
+      "tripped": false
+     },
+     "required_per_arm": 31234
+    },
+    "assessment": {
+     "verdict": "ship",
+     "kind": "experiment",
+     "reasons": [
+      "variant_a -15.0% form_error (95% CI -20.4% to -9.6%), p<0.001.",
+      "Sample target reached: 40,000 of 31,234 per arm.",
+      "Guardrails: none declared."
+     ],
+     "next_action": {
+      "kind": "conclude",
+      "summary": "Conclude and ship variant_a.",
+      "command": "dif conclude fewer-errors --decision 'Shipped variant_a. -15.0% form_error (95% CI -20.4% to -9.6%), p<0.001 over 14d. Guardrails: none declared.'",
+      "file": "dif/experiments/active/fewer-errors.md"
+     },
+     "decision_draft": "Shipped variant_a. -15.0% form_error (95% CI -20.4% to -9.6%), p<0.001 over 14d. Guardrails: none declared.",
+     "caveats": [
+      "Conversions count events within 24h of first exposure."
+     ],
+     "progress": {
+      "per_arm_min": 40000,
+      "required_per_arm": 31234,
+      "eta_days": 0
+     },
+     "guardrails": [],
+     "primary": {
+      "metric": "form_error",
+      "lift": -15,
+      "ci": [
+       -20.4,
+       -9.6
+      ],
+      "p_value": 0,
+      "significant": true
+     }
+    }
+   }
+  },
+  {
+   "name": "keep running: the primary direction is assumed",
+   "input": {
+    "experiment_id": "checkout-cta",
+    "arms": [
+     {
+      "name": "control",
+      "weight": 50,
+      "users": 2000
+     },
+     {
+      "name": "variant_a",
+      "weight": 50,
+      "users": 2000
+     }
+    ],
+    "metrics": [
+     {
+      "name": "completed_checkout",
+      "role": "primary",
+      "direction": null,
+      "kind": "conversion",
+      "not_analyzed": null,
+      "arms": [
+       {
+        "n": 2000,
+        "x": 100,
+        "xx": 100
+       },
+       {
+        "n": 2000,
+        "x": 110,
+        "xx": 110
+       }
+      ]
+     }
+    ],
+    "daily_rate": [
+     0,
+     0
+    ],
+    "window_days": 8,
+    "days_without_exposure": null,
+    "weights_day": "2026-11-20"
+   },
+   "expected": {
+    "analysis": {
+     "arms": [
+      {
+       "id": "control",
+       "weight": 50,
+       "is_control": true,
+       "exposures": 2000,
+       "conversions": 100,
+       "rate": 5
+      },
+      {
+       "id": "variant_a",
+       "weight": 50,
+       "is_control": false,
+       "exposures": 2000,
+       "conversions": 110,
+       "rate": 5.5
+      }
+     ],
+     "analyses": [
+      {
+       "metric": "completed_checkout",
+       "role": "primary",
+       "desired_direction": "increase",
+       "direction_assumed": true,
+       "counts": [
+        {
+         "id": "control",
+         "exposures": 2000,
+         "conversions": 100
+        },
+        {
+         "id": "variant_a",
+         "exposures": 2000,
+         "conversions": 110
+        }
+       ],
+       "arms": [
+        {
+         "id": "variant_a",
+         "lift": 9.999999999999995,
+         "ci95": [
+          -19.00544768148488,
+          39.005447681484874
+         ],
+         "ci99": [
+          -28.11961990811448,
+          48.119619908114466
+         ],
+         "p_value": 0.4784529345794276,
+         "significant": false,
+         "moved": false,
+         "harm": false,
+         "no_baseline": false
+        }
+       ],
+       "status": "analyzed"
+      }
+     ],
+     "srm": {
+      "p_value": 1,
+      "tripped": false
+     },
+     "required_per_arm": 31234
+    },
+    "assessment": {
+     "verdict": "keep_running",
+     "kind": "experiment",
+     "reasons": [
+      "2,000 of 31,234 per arm (6%)."
+     ],
+     "next_action": {
+      "kind": "wait",
+      "summary": "Keep running."
+     },
+     "decision_draft": null,
+     "caveats": [
+      "Conversions count events within 24h of first exposure.",
+      "Primary metric direction assumed \"increase\". Set it in Metrics.",
+      "Fixed-horizon test. Calls before the sample target are not made."
+     ],
+     "progress": {
+      "per_arm_min": 2000,
+      "required_per_arm": 31234,
+      "eta_days": null
+     },
+     "guardrails": [],
+     "primary": {
+      "metric": "completed_checkout",
+      "lift": 10,
+      "ci": [
+       -19,
+       39
+      ],
+      "p_value": 0.4785,
+      "significant": false
+     }
+    }
+   }
+  },
+  {
+   "name": "keep running: no conversions in any arm",
+   "input": {
+    "experiment_id": "checkout-cta",
+    "arms": [
+     {
+      "name": "control",
+      "weight": 50,
+      "users": 300
+     },
+     {
+      "name": "variant_a",
+      "weight": 50,
+      "users": 310
+     }
+    ],
+    "metrics": [
+     {
+      "name": "completed_checkout",
+      "role": "primary",
+      "direction": "increase",
+      "kind": "conversion",
+      "not_analyzed": null,
+      "arms": [
+       {
+        "n": 300,
+        "x": 0,
+        "xx": 0
+       },
+       {
+        "n": 310,
+        "x": 0,
+        "xx": 0
+       }
+      ]
+     },
+     {
+      "name": "refund_requested",
+      "role": "guardrail",
+      "direction": "decrease",
+      "kind": "conversion",
+      "not_analyzed": null,
+      "arms": [
+       {
+        "n": 300,
+        "x": 0,
+        "xx": 0
+       },
+       {
+        "n": 310,
+        "x": 0,
+        "xx": 0
+       }
+      ]
+     }
+    ],
+    "daily_rate": [
+     0,
+     0
+    ],
+    "window_days": 8,
+    "days_without_exposure": null,
+    "weights_day": "2026-11-20"
+   },
+   "expected": {
+    "analysis": {
+     "arms": [
+      {
+       "id": "control",
+       "weight": 50,
+       "is_control": true,
+       "exposures": 300,
+       "conversions": 0,
+       "rate": 0
+      },
+      {
+       "id": "variant_a",
+       "weight": 50,
+       "is_control": false,
+       "exposures": 310,
+       "conversions": 0,
+       "rate": 0
+      }
+     ],
+     "analyses": [
+      {
+       "metric": "completed_checkout",
+       "role": "primary",
+       "desired_direction": "increase",
+       "direction_assumed": false,
+       "counts": [
+        {
+         "id": "control",
+         "exposures": 300,
+         "conversions": 0
+        },
+        {
+         "id": "variant_a",
+         "exposures": 310,
+         "conversions": 0
+        }
+       ],
+       "arms": [
+        {
+         "id": "variant_a",
+         "lift": 0,
+         "ci95": [
+          0,
+          0
+         ],
+         "ci99": [
+          0,
+          0
+         ],
+         "p_value": 1,
+         "significant": false,
+         "moved": false,
+         "harm": false,
+         "no_baseline": true
+        }
+       ],
+       "status": "analyzed"
+      },
+      {
+       "metric": "refund_requested",
+       "role": "guardrail",
+       "desired_direction": "decrease",
+       "direction_assumed": false,
+       "counts": [
+        {
+         "id": "control",
+         "exposures": 300,
+         "conversions": 0
+        },
+        {
+         "id": "variant_a",
+         "exposures": 310,
+         "conversions": 0
+        }
+       ],
+       "arms": [
+        {
+         "id": "variant_a",
+         "lift": 0,
+         "ci95": [
+          0,
+          0
+         ],
+         "ci99": [
+          0,
+          0
+         ],
+         "p_value": 1,
+         "significant": false,
+         "moved": false,
+         "harm": false,
+         "no_baseline": true
+        }
+       ],
+       "status": "analyzed"
+      }
+     ],
+     "srm": {
+      "p_value": 0.6855597181184913,
+      "tripped": false
+     },
+     "required_per_arm": null
+    },
+    "assessment": {
+     "verdict": "keep_running",
+     "kind": "experiment",
+     "reasons": [
+      "No sample target yet."
+     ],
+     "next_action": {
+      "kind": "wait",
+      "summary": "Keep running."
+     },
+     "decision_draft": null,
+     "caveats": [
+      "Conversions count events within 24h of first exposure.",
+      "Fixed-horizon test. Calls before the sample target are not made."
+     ],
+     "progress": {
+      "per_arm_min": 300,
+      "required_per_arm": null,
+      "eta_days": null
+     },
+     "guardrails": [
+      {
+       "metric": "refund_requested",
+       "status": "insufficient_data"
+      }
+     ],
+     "primary": {
+      "metric": "completed_checkout",
+      "lift": null,
+      "ci": null,
+      "p_value": 1,
+      "significant": false
+     }
+    }
+   }
+  },
+  {
+   "name": "revenue primary: ship",
+   "input": {
+    "experiment_id": "bundle-offer",
+    "arms": [
+     {
+      "name": "control",
+      "weight": 50,
+      "users": 60000
+     },
+     {
+      "name": "variant_a",
+      "weight": 50,
+      "users": 60000
+     }
+    ],
+    "metrics": [
+     {
+      "name": "order_value",
+      "role": "primary",
+      "direction": "increase",
+      "kind": "mean",
+      "not_analyzed": null,
+      "arms": [
+       {
+        "n": 60000,
+        "x": 727065.4199999999,
+        "xx": 38844766.05200013,
+        "with_value": 18120
+       },
+       {
+        "n": 60000,
+        "x": 817318.6999999953,
+        "xx": 48103981.04639985,
+        "with_value": 18589
+       }
+      ]
+     },
+     {
+      "name": "refund_requested",
+      "role": "guardrail",
+      "direction": "decrease",
+      "kind": "conversion",
+      "not_analyzed": null,
+      "arms": [
+       {
+        "n": 60000,
+        "x": 1200,
+        "xx": 1200
+       },
+       {
+        "n": 60000,
+        "x": 1190,
+        "xx": 1190
+       }
+      ]
+     }
+    ],
+    "daily_rate": [
+     0,
+     0
+    ],
+    "window_days": 21,
+    "days_without_exposure": null,
+    "weights_day": "2026-11-20"
+   },
+   "expected": {
+    "analysis": {
+     "arms": [
+      {
+       "id": "control",
+       "weight": 50,
+       "is_control": true,
+       "exposures": 60000,
+       "conversions": 18120,
+       "rate": 30.2
+      },
+      {
+       "id": "variant_a",
+       "weight": 50,
+       "is_control": false,
+       "exposures": 60000,
+       "conversions": 18589,
+       "rate": 30.98166666666667
+      }
+     ],
+     "analyses": [
+      {
+       "metric": "order_value",
+       "role": "primary",
+       "desired_direction": "increase",
+       "direction_assumed": false,
+       "counts": [
+        {
+         "id": "control",
+         "exposures": 60000,
+         "conversions": 18120,
+         "mean": 12.117757
+        },
+        {
+         "id": "variant_a",
+         "exposures": 60000,
+         "conversions": 18589,
+         "mean": 13.621978333333255
+        }
+       ],
+       "arms": [
+        {
+         "id": "variant_a",
+         "lift": 12.413364398487737,
+         "ci95": [
+          10.079963915157789,
+          14.746764881817684
+         ],
+         "ci99": [
+          9.346756342831805,
+          15.479972454143669
+         ],
+         "p_value": 2.872672482945658e-28,
+         "significant": true,
+         "moved": true,
+         "harm": false,
+         "no_baseline": false
+        }
+       ],
+       "status": "analyzed"
+      },
+      {
+       "metric": "refund_requested",
+       "role": "guardrail",
+       "desired_direction": "decrease",
+       "direction_assumed": false,
+       "counts": [
+        {
+         "id": "control",
+         "exposures": 60000,
+         "conversions": 1200
+        },
+        {
+         "id": "variant_a",
+         "exposures": 60000,
+         "conversions": 1190
+        }
+       ],
+       "arms": [
+        {
+         "id": "variant_a",
+         "lift": -0.8333333333333283,
+         "ci95": [
+          -8.705310973390098,
+          7.038644306723441
+         ],
+         "ci99": [
+          -11.178865622969004,
+          9.512198956302347
+         ],
+         "p_value": 0.8363089996810802,
+         "significant": false,
+         "moved": false,
+         "harm": false,
+         "no_baseline": false
+        }
+       ],
+       "status": "analyzed"
+      }
+     ],
+     "srm": {
+      "p_value": 1,
+      "tripped": false
+     },
+     "required_per_arm": 5352
+    },
+    "assessment": {
+     "verdict": "ship",
+     "kind": "experiment",
+     "reasons": [
+      "variant_a +12.4% order_value (95% CI +10.1% to +14.7%), p<0.001.",
+      "Sample target reached: 60,000 of 5,352 per arm.",
+      "Guardrails: refund_requested clean."
+     ],
+     "next_action": {
+      "kind": "conclude",
+      "summary": "Conclude and ship variant_a.",
+      "command": "dif conclude bundle-offer --decision 'Shipped variant_a. +12.4% order_value (95% CI +10.1% to +14.7%), p<0.001 over 21d. Guardrails: refund_requested clean.'",
+      "file": "dif/experiments/active/bundle-offer.md"
+     },
+     "decision_draft": "Shipped variant_a. +12.4% order_value (95% CI +10.1% to +14.7%), p<0.001 over 21d. Guardrails: refund_requested clean.",
+     "caveats": [
+      "Conversions count events within 24h of first exposure."
+     ],
+     "progress": {
+      "per_arm_min": 60000,
+      "required_per_arm": 5352,
+      "eta_days": 0
+     },
+     "guardrails": [
+      {
+       "metric": "refund_requested",
+       "status": "clean"
+      }
+     ],
+     "primary": {
+      "metric": "order_value",
+      "lift": 12.4,
+      "ci": [
+       10.1,
+       14.7
+      ],
+      "p_value": 0,
+      "significant": true
+     }
+    }
+   }
+  },
+  {
+   "name": "revenue primary: keep running",
+   "input": {
+    "experiment_id": "bundle-offer",
+    "arms": [
+     {
+      "name": "control",
+      "weight": 50,
+      "users": 1500
+     },
+     {
+      "name": "variant_a",
+      "weight": 50,
+      "users": 1480
+     }
+    ],
+    "metrics": [
+     {
+      "name": "order_value",
+      "role": "primary",
+      "direction": "increase",
+      "kind": "mean",
+      "not_analyzed": null,
+      "arms": [
+       {
+        "n": 1500,
+        "x": 18647.439999999988,
+        "xx": 997714.1906000001,
+        "with_value": 463
+       },
+       {
+        "n": 1480,
+        "x": 18509.459999999992,
+        "xx": 1026719.1722000006,
+        "with_value": 457
+       }
+      ]
+     }
+    ],
+    "daily_rate": [
+     0,
+     0
+    ],
+    "window_days": 4,
+    "days_without_exposure": null,
+    "weights_day": "2026-11-20"
+   },
+   "expected": {
+    "analysis": {
+     "arms": [
+      {
+       "id": "control",
+       "weight": 50,
+       "is_control": true,
+       "exposures": 1500,
+       "conversions": 463,
+       "rate": 30.866666666666664
+      },
+      {
+       "id": "variant_a",
+       "weight": 50,
+       "is_control": false,
+       "exposures": 1480,
+       "conversions": 457,
+       "rate": 30.87837837837838
+      }
+     ],
+     "analyses": [
+      {
+       "metric": "order_value",
+       "role": "primary",
+       "desired_direction": "increase",
+       "direction_assumed": false,
+       "counts": [
+        {
+         "id": "control",
+         "exposures": 1500,
+         "conversions": 463,
+         "mean": 12.43162666666666
+        },
+        {
+         "id": "variant_a",
+         "exposures": 1480,
+         "conversions": 457,
+         "mean": 12.506391891891887
+        }
+       ],
+       "arms": [
+        {
+         "id": "variant_a",
+         "lift": 0.6014114422024796,
+         "ci95": [
+          -12.664807425675479,
+          13.867630310080438
+         ],
+         "ci99": [
+          -16.833355516563383,
+          18.036178400968343
+         ],
+         "p_value": 0.9289928311285314,
+         "significant": false,
+         "moved": false,
+         "harm": false,
+         "no_baseline": false
+        }
+       ],
+       "status": "analyzed"
+      }
+     ],
+     "srm": {
+      "p_value": 0.7140877693213397,
+      "tripped": false
+     },
+     "required_per_arm": 5190
+    },
+    "assessment": {
+     "verdict": "keep_running",
+     "kind": "experiment",
+     "reasons": [
+      "4 of 7 days.",
+      "1,480 of 5,190 per arm (28%)."
+     ],
+     "next_action": {
+      "kind": "wait",
+      "summary": "Keep running."
+     },
+     "decision_draft": null,
+     "caveats": [
+      "Conversions count events within 24h of first exposure.",
+      "Fixed-horizon test. Calls before the sample target are not made."
+     ],
+     "progress": {
+      "per_arm_min": 1480,
+      "required_per_arm": 5190,
+      "eta_days": null
+     },
+     "guardrails": [],
+     "primary": {
+      "metric": "order_value",
+      "lift": 0.6,
+      "ci": [
+       -12.7,
+       13.9
+      ],
+      "p_value": 0.929,
+      "significant": false
+     }
+    }
+   }
+  },
+  {
+   "name": "revenue guardrail with few users with a value",
+   "input": {
+    "experiment_id": "bundle-offer",
+    "arms": [
+     {
+      "name": "control",
+      "weight": 50,
+      "users": 3000
+     },
+     {
+      "name": "variant_a",
+      "weight": 50,
+      "users": 3000
+     }
+    ],
+    "metrics": [
+     {
+      "name": "completed_checkout",
+      "role": "primary",
+      "direction": "increase",
+      "kind": "conversion",
+      "not_analyzed": null,
+      "arms": [
+       {
+        "n": 3000,
+        "x": 150,
+        "xx": 150
+       },
+       {
+        "n": 3000,
+        "x": 160,
+        "xx": 160
+       }
+      ]
+     },
+     {
+      "name": "refund_value",
+      "role": "guardrail",
+      "direction": "decrease",
+      "kind": "mean",
+      "not_analyzed": null,
+      "arms": [
+       {
+        "n": 3000,
+        "x": 121.89999999999999,
+        "xx": 3686.6221999999993,
+        "with_value": 5
+       },
+       {
+        "n": 3000,
+        "x": 1492.06,
+        "xx": 169948.354,
+        "with_value": 17
+       }
+      ]
+     }
+    ],
+    "daily_rate": [
+     0,
+     0
+    ],
+    "window_days": 9,
+    "days_without_exposure": null,
+    "weights_day": "2026-11-20"
+   },
+   "expected": {
+    "analysis": {
+     "arms": [
+      {
+       "id": "control",
+       "weight": 50,
+       "is_control": true,
+       "exposures": 3000,
+       "conversions": 150,
+       "rate": 5
+      },
+      {
+       "id": "variant_a",
+       "weight": 50,
+       "is_control": false,
+       "exposures": 3000,
+       "conversions": 160,
+       "rate": 5.333333333333334
+      }
+     ],
+     "analyses": [
+      {
+       "metric": "completed_checkout",
+       "role": "primary",
+       "desired_direction": "increase",
+       "direction_assumed": false,
+       "counts": [
+        {
+         "id": "control",
+         "exposures": 3000,
+         "conversions": 150
+        },
+        {
+         "id": "variant_a",
+         "exposures": 3000,
+         "conversions": 160
+        }
+       ],
+       "arms": [
+        {
+         "id": "variant_a",
+         "lift": 6.666666666666668,
+         "ci95": [
+          -16.476205358177076,
+          29.80953869151041
+         ],
+         "ci99": [
+          -23.748222800194224,
+          37.081556133527556
+         ],
+         "p_value": 0.5597938801090993,
+         "significant": false,
+         "moved": false,
+         "harm": false,
+         "no_baseline": false
+        }
+       ],
+       "status": "analyzed"
+      },
+      {
+       "metric": "refund_value",
+       "role": "guardrail",
+       "desired_direction": "decrease",
+       "direction_assumed": false,
+       "counts": [
+        {
+         "id": "control",
+         "exposures": 3000,
+         "conversions": 5,
+         "mean": 0.040633333333333334
+        },
+        {
+         "id": "variant_a",
+         "exposures": 3000,
+         "conversions": 17,
+         "mean": 0.4973533333333333
+        }
+       ],
+       "arms": [
+        {
+         "id": "variant_a",
+         "lift": 1124.0032813781788,
+         "ci95": [
+          -241.27306848877492,
+          2489.279631245133
+         ],
+         "ci99": [
+          -670.2739901871712,
+          2918.280552943529
+         ],
+         "p_value": 0.000985250432925109,
+         "significant": true,
+         "moved": false,
+         "harm": false,
+         "no_baseline": false
+        }
+       ],
+       "status": "analyzed"
+      }
+     ],
+     "srm": {
+      "p_value": 1,
+      "tripped": false
+     },
+     "required_per_arm": 31234
+    },
+    "assessment": {
+     "verdict": "keep_running",
+     "kind": "experiment",
+     "reasons": [
+      "3,000 of 31,234 per arm (9%)."
+     ],
+     "next_action": {
+      "kind": "wait",
+      "summary": "Keep running."
+     },
+     "decision_draft": null,
+     "caveats": [
+      "Conversions count events within 24h of first exposure.",
+      "Fixed-horizon test. Calls before the sample target are not made."
+     ],
+     "progress": {
+      "per_arm_min": 3000,
+      "required_per_arm": 31234,
+      "eta_days": null
+     },
+     "guardrails": [
+      {
+       "metric": "refund_value",
+       "status": "insufficient_data"
+      }
+     ],
+     "primary": {
+      "metric": "completed_checkout",
+      "lift": 6.7,
+      "ci": [
+       -16.5,
+       29.8
+      ],
+      "p_value": 0.5598,
+      "significant": false
+     }
+    }
+   }
+  },
+  {
+   "name": "three arms: an effect that is significant only without the correction",
+   "input": {
+    "experiment_id": "plan-cards",
+    "arms": [
+     {
+      "name": "control",
+      "weight": 34,
+      "users": 20000
+     },
+     {
+      "name": "annual_first",
+      "weight": 33,
+      "users": 20000
+     },
+     {
+      "name": "three_tiers",
+      "weight": 33,
+      "users": 20000
+     }
+    ],
+    "metrics": [
+     {
+      "name": "completed_checkout",
+      "role": "primary",
+      "direction": "increase",
+      "kind": "conversion",
+      "not_analyzed": null,
+      "arms": [
+       {
+        "n": 20000,
+        "x": 1000,
+        "xx": 1000
+       },
+       {
+        "n": 20000,
+        "x": 1092,
+        "xx": 1092
+       },
+       {
+        "n": 20000,
+        "x": 1005,
+        "xx": 1005
+       }
+      ]
+     }
+    ],
+    "daily_rate": [
+     0,
+     0,
+     0
+    ],
+    "window_days": 30,
+    "days_without_exposure": null,
+    "weights_day": "2026-11-20"
+   },
+   "expected": {
+    "analysis": {
+     "arms": [
+      {
+       "id": "control",
+       "weight": 34,
+       "is_control": true,
+       "exposures": 20000,
+       "conversions": 1000,
+       "rate": 5
+      },
+      {
+       "id": "annual_first",
+       "weight": 33,
+       "is_control": false,
+       "exposures": 20000,
+       "conversions": 1092,
+       "rate": 5.46
+      },
+      {
+       "id": "three_tiers",
+       "weight": 33,
+       "is_control": false,
+       "exposures": 20000,
+       "conversions": 1005,
+       "rate": 5.025
+      }
+     ],
+     "analyses": [
+      {
+       "metric": "completed_checkout",
+       "role": "primary",
+       "desired_direction": "increase",
+       "direction_assumed": false,
+       "counts": [
+        {
+         "id": "control",
+         "exposures": 20000,
+         "conversions": 1000
+        },
+        {
+         "id": "annual_first",
+         "exposures": 20000,
+         "conversions": 1092
+        },
+        {
+         "id": "three_tiers",
+         "exposures": 20000,
+         "conversions": 1005
+        }
+       ],
+       "arms": [
+        {
+         "id": "annual_first",
+         "lift": 9.2,
+         "ci95": [
+          0.07968741645013289,
+          18.320312583549864
+         ],
+         "ci99": [
+          -2.7861225017409055,
+          21.186122501740904
+         ],
+         "p_value": 0.03880443094199254,
+         "significant": false,
+         "moved": false,
+         "harm": false,
+         "no_baseline": false
+        },
+        {
+         "id": "three_tiers",
+         "lift": 0.5000000000000004,
+         "ci95": [
+          -8.074967217317171,
+          9.074967217317171
+         ],
+         "ci99": [
+          -10.769417201835752,
+          11.769417201835752
+         ],
+         "p_value": 0.9087864013389441,
+         "significant": false,
+         "moved": false,
+         "harm": false,
+         "no_baseline": false
+        }
+       ],
+       "status": "analyzed"
+      }
+     ],
+     "srm": {
+      "p_value": 0.00262737337741549,
+      "tripped": false
+     },
+     "required_per_arm": 37824
+    },
+    "assessment": {
+     "verdict": "keep_running",
+     "kind": "experiment",
+     "reasons": [
+      "20,000 of 37,824 per arm (52%)."
+     ],
+     "next_action": {
+      "kind": "wait",
+      "summary": "Keep running."
+     },
+     "decision_draft": null,
+     "caveats": [
+      "Conversions count events within 24h of first exposure.",
+      "Fixed-horizon test. Calls before the sample target are not made."
+     ],
+     "progress": {
+      "per_arm_min": 20000,
+      "required_per_arm": 37824,
+      "eta_days": null
+     },
+     "guardrails": [],
+     "primary": {
+      "metric": "completed_checkout",
+      "lift": 9.2,
+      "ci": [
+       0.1,
+       18.3
+      ],
+      "p_value": 0.0388,
+      "significant": false
+     }
+    }
+   }
+  },
+  {
+   "name": "turn off: a value guardrail harmed with a control mean of 0",
+   "input": {
+    "experiment_id": "bundle-offer",
+    "arms": [
+     {
+      "name": "control",
+      "weight": 50,
+      "users": 2000
+     },
+     {
+      "name": "variant_a",
+      "weight": 50,
+      "users": 2000
+     }
+    ],
+    "metrics": [
+     {
+      "name": "completed_checkout",
+      "role": "primary",
+      "direction": "increase",
+      "kind": "conversion",
+      "not_analyzed": null,
+      "arms": [
+       {
+        "n": 2000,
+        "x": 100,
+        "xx": 100
+       },
+       {
+        "n": 2000,
+        "x": 104,
+        "xx": 104
+       }
+      ]
+     },
+     {
+      "name": "net_refunds",
+      "role": "guardrail",
+      "direction": "decrease",
+      "kind": "mean",
+      "not_analyzed": null,
+      "arms": [
+       {
+        "n": 2000,
+        "x": 0,
+        "xx": 6000,
+        "with_value": 60
+       },
+       {
+        "n": 2000,
+        "x": 15000,
+        "xx": 750000,
+        "with_value": 300
+       }
+      ]
+     }
+    ],
+    "daily_rate": [
+     0,
+     0
+    ],
+    "window_days": 9,
+    "days_without_exposure": null,
+    "weights_day": "2026-11-20"
+   },
+   "expected": {
+    "analysis": {
+     "arms": [
+      {
+       "id": "control",
+       "weight": 50,
+       "is_control": true,
+       "exposures": 2000,
+       "conversions": 100,
+       "rate": 5
+      },
+      {
+       "id": "variant_a",
+       "weight": 50,
+       "is_control": false,
+       "exposures": 2000,
+       "conversions": 104,
+       "rate": 5.2
+      }
+     ],
+     "analyses": [
+      {
+       "metric": "completed_checkout",
+       "role": "primary",
+       "desired_direction": "increase",
+       "direction_assumed": false,
+       "counts": [
+        {
+         "id": "control",
+         "exposures": 2000,
+         "conversions": 100
+        },
+        {
+         "id": "variant_a",
+         "exposures": 2000,
+         "conversions": 104
+        }
+       ],
+       "arms": [
+        {
+         "id": "variant_a",
+         "lift": 3.99999999999999,
+         "ci95": [
+          -23.81800867863,
+          31.81800867862998
+         ],
+         "ci99": [
+          -32.559060528029725,
+          40.55906052802971
+         ],
+         "p_value": 0.773795460120457,
+         "significant": false,
+         "moved": false,
+         "harm": false,
+         "no_baseline": false
+        }
+       ],
+       "status": "analyzed"
+      },
+      {
+       "metric": "net_refunds",
+       "role": "guardrail",
+       "desired_direction": "decrease",
+       "direction_assumed": false,
+       "counts": [
+        {
+         "id": "control",
+         "exposures": 2000,
+         "conversions": 60,
+         "mean": 0
+        },
+        {
+         "id": "variant_a",
+         "exposures": 2000,
+         "conversions": 300,
+         "mean": 7.5
+        }
+       ],
+       "arms": [
+        {
+         "id": "variant_a",
+         "lift": 0,
+         "ci95": [
+          0,
+          0
+         ],
+         "ci99": [
+          0,
+          0
+         ],
+         "p_value": 5.512540866297929e-78,
+         "significant": false,
+         "moved": true,
+         "harm": true,
+         "no_baseline": true
+        }
+       ],
+       "status": "analyzed"
+      }
+     ],
+     "srm": {
+      "p_value": 1,
+      "tripped": false
+     },
+     "required_per_arm": 31234
+    },
+    "assessment": {
+     "verdict": "turn_off",
+     "kind": "experiment",
+     "reasons": [
+      "variant_a harms net_refunds: 300 users with a value vs 60 in control (p<0.001)."
+     ],
+     "next_action": {
+      "kind": "set_weights",
+      "summary": "Set all traffic to control, then conclude.",
+      "weights": {
+       "control": 100,
+       "variant_a": 0
+      },
+      "file": "dif/experiments/active/bundle-offer.md"
+     },
+     "decision_draft": "Killed. variant_a regressed net_refunds: 300 users with a value vs 60 in control (p<0.001) over 9d.",
+     "caveats": [
+      "Conversions count events within 24h of first exposure."
+     ],
+     "progress": {
+      "per_arm_min": 2000,
+      "required_per_arm": 31234,
+      "eta_days": null
+     },
+     "guardrails": [
+      {
+       "metric": "net_refunds",
+       "status": "harmed"
+      }
+     ],
+     "primary": {
+      "metric": "completed_checkout",
+      "lift": 4,
+      "ci": [
+       -23.8,
+       31.8
+      ],
+      "p_value": 0.7738,
+      "significant": false
+     }
+    }
+   }
+  },
+  {
+   "name": "duration guardrail improved",
+   "input": {
+    "experiment_id": "faster-search",
+    "arms": [
+     {
+      "name": "control",
+      "weight": 50,
+      "users": 20000
+     },
+     {
+      "name": "variant_a",
+      "weight": 50,
+      "users": 20000
+     }
+    ],
+    "metrics": [
+     {
+      "name": "completed_checkout",
+      "role": "primary",
+      "direction": "increase",
+      "kind": "conversion",
+      "not_analyzed": null,
+      "arms": [
+       {
+        "n": 20000,
+        "x": 1000,
+        "xx": 1000
+       },
+       {
+        "n": 20000,
+        "x": 1030,
+        "xx": 1030
+       }
+      ]
+     },
+     {
+      "name": "search_time",
+      "role": "guardrail",
+      "direction": "decrease",
+      "kind": "ratio",
+      "not_analyzed": null,
+      "arms": [
+       {
+        "n": 20000,
+        "x": 749705.0999999964,
+        "xx": 74897264.3700001,
+        "y": 24898,
+        "yy": 74572,
+        "xy": 2243147.1999999997,
+        "with_value": 9978
+       },
+       {
+        "n": 20000,
+        "x": 652647.9000000013,
+        "xx": 56566126.129999734,
+        "y": 25173,
+        "yy": 75527,
+        "xy": 1958484.4000000004,
+        "with_value": 10052
+       }
+      ]
+     }
+    ],
+    "daily_rate": [
+     0,
+     0
+    ],
+    "window_days": 9,
+    "days_without_exposure": null,
+    "weights_day": "2026-11-20"
+   },
+   "expected": {
+    "analysis": {
+     "arms": [
+      {
+       "id": "control",
+       "weight": 50,
+       "is_control": true,
+       "exposures": 20000,
+       "conversions": 1000,
+       "rate": 5
+      },
+      {
+       "id": "variant_a",
+       "weight": 50,
+       "is_control": false,
+       "exposures": 20000,
+       "conversions": 1030,
+       "rate": 5.1499999999999995
+      }
+     ],
+     "analyses": [
+      {
+       "metric": "completed_checkout",
+       "role": "primary",
+       "desired_direction": "increase",
+       "direction_assumed": false,
+       "counts": [
+        {
+         "id": "control",
+         "exposures": 20000,
+         "conversions": 1000
+        },
+        {
+         "id": "variant_a",
+         "exposures": 20000,
+         "conversions": 1030
+        }
+       ],
+       "arms": [
+        {
+         "id": "variant_a",
+         "lift": 2.999999999999989,
+         "ci95": [
+          -5.732094331577061,
+          11.73209433157704
+         ],
+         "ci99": [
+          -8.475917233782134,
+          14.475917233782113
+         ],
+         "p_value": 0.4943544816178525,
+         "significant": false,
+         "moved": false,
+         "harm": false,
+         "no_baseline": false
+        }
+       ],
+       "status": "analyzed"
+      },
+      {
+       "metric": "search_time",
+       "role": "guardrail",
+       "desired_direction": "decrease",
+       "direction_assumed": false,
+       "counts": [
+        {
+         "id": "control",
+         "exposures": 20000,
+         "conversions": 9978,
+         "mean": 30.111057113020983
+        },
+        {
+         "id": "variant_a",
+         "exposures": 20000,
+         "conversions": 10052,
+         "mean": 25.926504588249365
+        }
+       ],
+       "arms": [
+        {
+         "id": "variant_a",
+         "lift": -13.897062826672013,
+         "ci95": [
+          -14.770370383286824,
+          -13.023755270057201
+         ],
+         "ci99": [
+          -15.044783506132202,
+          -12.749342147211824
+         ],
+         "p_value": 1.6446916105963455e-182,
+         "significant": true,
+         "moved": true,
+         "harm": false,
+         "no_baseline": false
+        }
+       ],
+       "status": "analyzed"
+      }
+     ],
+     "srm": {
+      "p_value": 1,
+      "tripped": false
+     },
+     "required_per_arm": 31234
+    },
+    "assessment": {
+     "verdict": "keep_running",
+     "kind": "experiment",
+     "reasons": [
+      "20,000 of 31,234 per arm (64%)."
+     ],
+     "next_action": {
+      "kind": "wait",
+      "summary": "Keep running."
+     },
+     "decision_draft": null,
+     "caveats": [
+      "Conversions count events within 24h of first exposure.",
+      "Fixed-horizon test. Calls before the sample target are not made."
+     ],
+     "progress": {
+      "per_arm_min": 20000,
+      "required_per_arm": 31234,
+      "eta_days": null
+     },
+     "guardrails": [
+      {
+       "metric": "search_time",
+       "status": "improved"
+      }
+     ],
+     "primary": {
+      "metric": "completed_checkout",
+      "lift": 3,
+      "ci": [
+       -5.7,
+       11.7
+      ],
+      "p_value": 0.4944,
+      "significant": false
+     }
+    }
+   }
+  },
+  {
+   "name": "duration primary harmed",
+   "input": {
+    "experiment_id": "faster-search",
+    "arms": [
+     {
+      "name": "control",
+      "weight": 50,
+      "users": 20000
+     },
+     {
+      "name": "variant_a",
+      "weight": 50,
+      "users": 20000
+     }
+    ],
+    "metrics": [
+     {
+      "name": "search_time",
+      "role": "primary",
+      "direction": "decrease",
+      "kind": "ratio",
+      "not_analyzed": null,
+      "arms": [
+       {
+        "n": 20000,
+        "x": 749674.300000004,
+        "xx": 74959008.1099997,
+        "y": 24954,
+        "yy": 75000,
+        "xy": 2249381.8000000017,
+        "with_value": 9969
+       },
+       {
+        "n": 20000,
+        "x": 868094.7000000015,
+        "xx": 100647905.85000049,
+        "y": 24912,
+        "yy": 74630,
+        "xy": 2597490.499999998,
+        "with_value": 9984
+       }
+      ]
+     }
+    ],
+    "daily_rate": [
+     0,
+     0
+    ],
+    "window_days": 9,
+    "days_without_exposure": null,
+    "weights_day": "2026-11-20"
+   },
+   "expected": {
+    "analysis": {
+     "arms": [
+      {
+       "id": "control",
+       "weight": 50,
+       "is_control": true,
+       "exposures": 20000,
+       "conversions": 9969,
+       "rate": 49.845
+      },
+      {
+       "id": "variant_a",
+       "weight": 50,
+       "is_control": false,
+       "exposures": 20000,
+       "conversions": 9984,
+       "rate": 49.919999999999995
+      }
+     ],
+     "analyses": [
+      {
+       "metric": "search_time",
+       "role": "primary",
+       "desired_direction": "decrease",
+       "direction_assumed": false,
+       "counts": [
+        {
+         "id": "control",
+         "exposures": 20000,
+         "conversions": 9969,
+         "mean": 30.04224973952088
+        },
+        {
+         "id": "variant_a",
+         "exposures": 20000,
+         "conversions": 9984,
+         "mean": 34.8464474951831
+        }
+       ],
+       "arms": [
+        {
+         "id": "variant_a",
+         "lift": 15.991471335591253,
+         "ci95": [
+          14.811683401833248,
+          17.171259269349257
+         ],
+         "ci99": [
+          14.440967164757764,
+          17.541975506424745
+         ],
+         "p_value": 7.31902079376772e-178,
+         "significant": true,
+         "moved": true,
+         "harm": true,
+         "no_baseline": false
+        }
+       ],
+       "status": "analyzed"
+      }
+     ],
+     "srm": {
+      "p_value": 1,
+      "tripped": false
+     },
+     "required_per_arm": 419
+    },
+    "assessment": {
+     "verdict": "turn_off",
+     "kind": "experiment",
+     "reasons": [
+      "variant_a harms search_time: +16.0% (p<0.001)."
+     ],
+     "next_action": {
+      "kind": "set_weights",
+      "summary": "Set all traffic to control, then conclude.",
+      "weights": {
+       "control": 100,
+       "variant_a": 0
+      },
+      "file": "dif/experiments/active/faster-search.md"
+     },
+     "decision_draft": "Killed. variant_a regressed search_time +16.0% (p<0.001) over 9d.",
+     "caveats": [
+      "Conversions count events within 24h of first exposure."
+     ],
+     "progress": {
+      "per_arm_min": 20000,
+      "required_per_arm": 419,
+      "eta_days": 0
+     },
+     "guardrails": [],
+     "primary": {
+      "metric": "search_time",
+      "lift": 16,
+      "ci": [
+       14.8,
+       17.2
+      ],
+      "p_value": 0,
+      "significant": true
+     }
+    }
+   }
+  },
+  {
+   "name": "ship: a lift just below a rounding tie",
+   "input": {
+    "experiment_id": "checkout-cta",
+    "arms": [
+     {
+      "name": "control",
+      "weight": 50,
+      "users": 40000
+     },
+     {
+      "name": "variant_a",
+      "weight": 50,
+      "users": 40000
+     }
+    ],
+    "metrics": [
+     {
+      "name": "completed_checkout",
+      "role": "primary",
+      "direction": "increase",
+      "kind": "conversion",
+      "not_analyzed": null,
+      "arms": [
+       {
+        "n": 40000,
+        "x": 2000,
+        "xx": 2000
+       },
+       {
+        "n": 40000,
+        "x": 2247,
+        "xx": 2247
+       }
+      ]
+     }
+    ],
+    "daily_rate": [
+     0,
+     0
+    ],
+    "window_days": 18,
+    "days_without_exposure": null,
+    "weights_day": "2026-11-20"
+   },
+   "expected": {
+    "analysis": {
+     "arms": [
+      {
+       "id": "control",
+       "weight": 50,
+       "is_control": true,
+       "exposures": 40000,
+       "conversions": 2000,
+       "rate": 5
+      },
+      {
+       "id": "variant_a",
+       "weight": 50,
+       "is_control": false,
+       "exposures": 40000,
+       "conversions": 2247,
+       "rate": 5.617500000000001
+      }
+     ],
+     "analyses": [
+      {
+       "metric": "completed_checkout",
+       "role": "primary",
+       "desired_direction": "increase",
+       "direction_assumed": false,
+       "counts": [
+        {
+         "id": "control",
+         "exposures": 40000,
+         "conversions": 2000
+        },
+        {
+         "id": "variant_a",
+         "exposures": 40000,
+         "conversions": 2247
+        }
+       ],
+       "arms": [
+        {
+         "id": "variant_a",
+         "lift": 12.35,
+         "ci95": [
+          5.76209553909377,
+          18.93790446090623
+         ],
+         "ci99": [
+          3.6920259256670356,
+          21.007974074332964
+         ],
+         "p_value": 0.00009809272336476214,
+         "significant": true,
+         "moved": true,
+         "harm": false,
+         "no_baseline": false
+        }
+       ],
+       "status": "analyzed"
+      }
+     ],
+     "srm": {
+      "p_value": 1,
+      "tripped": false
+     },
+     "required_per_arm": 31234
+    },
+    "assessment": {
+     "verdict": "ship",
+     "kind": "experiment",
+     "reasons": [
+      "variant_a +12.3% completed_checkout (95% CI +5.8% to +18.9%), p<0.001.",
+      "Sample target reached: 40,000 of 31,234 per arm.",
+      "Guardrails: none declared."
+     ],
+     "next_action": {
+      "kind": "conclude",
+      "summary": "Conclude and ship variant_a.",
+      "command": "dif conclude checkout-cta --decision 'Shipped variant_a. +12.3% completed_checkout (95% CI +5.8% to +18.9%), p<0.001 over 18d. Guardrails: none declared.'",
+      "file": "dif/experiments/active/checkout-cta.md"
+     },
+     "decision_draft": "Shipped variant_a. +12.3% completed_checkout (95% CI +5.8% to +18.9%), p<0.001 over 18d. Guardrails: none declared.",
+     "caveats": [
+      "Conversions count events within 24h of first exposure."
+     ],
+     "progress": {
+      "per_arm_min": 40000,
+      "required_per_arm": 31234,
+      "eta_days": 0
+     },
+     "guardrails": [],
+     "primary": {
+      "metric": "completed_checkout",
+      "lift": 12.4,
+      "ci": [
+       5.8,
+       18.9
+      ],
+      "p_value": 0.0001,
+      "significant": true
+     }
+    }
+   }
+  }
+ ]
+}
