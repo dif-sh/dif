@@ -1,0 +1,939 @@
+{
+ "tolerance": 1e-9,
+ "source": "dif-db crates/dif-db-core/src/stats.rs",
+ "note": "Inputs are each arm's sums. dif-db computed the expected values from each user's values.",
+ "cases": [
+  {
+   "name": "conversion, two arms",
+   "kind": "mean",
+   "cuped": false,
+   "arms": [
+    {
+     "n": 1000,
+     "x": 87,
+     "xx": 87
+    },
+    {
+     "n": 1020,
+     "x": 112,
+     "xx": 112
+    }
+   ],
+   "expected": {
+    "variants": [
+     {
+      "mean": 0.087,
+      "users": 1000,
+      "variance": 0.07951051051051378,
+      "variant": "a0"
+     },
+     {
+      "mean": 0.10980392156862745,
+      "users": 1020,
+      "variance": 0.09784294483250132,
+      "variant": "a1"
+     }
+    ],
+    "comparisons": [
+     {
+      "ci95": [
+       -0.003156166999735182,
+       0.048764010136990096
+      ],
+      "control": "a0",
+      "diff": 0.022803921568627455,
+      "p": 0.0851282025852294,
+      "rel_diff": 0.2621140410187064,
+      "rel_se": 0.17148380623700268,
+      "se": 0.013245186530534492,
+      "variant": "a1"
+     }
+    ]
+   }
+  },
+  {
+   "name": "conversion, small arms",
+   "kind": "mean",
+   "cuped": false,
+   "arms": [
+    {
+     "n": 40,
+     "x": 3,
+     "xx": 3
+    },
+    {
+     "n": 37,
+     "x": 9,
+     "xx": 9
+    }
+   ],
+   "expected": {
+    "variants": [
+     {
+      "mean": 0.075,
+      "users": 40,
+      "variance": 0.07115384615384637,
+      "variant": "a0"
+     },
+     {
+      "mean": 0.24324324324324326,
+      "users": 37,
+      "variance": 0.18918918918918914,
+      "variant": "a1"
+     }
+    ],
+    "comparisons": [
+     {
+      "ci95": [
+       0.00553001874541903,
+       0.33095646774106746
+      ],
+      "control": "a0",
+      "diff": 0.16824324324324325,
+      "p": 0.04270580453892575,
+      "rel_diff": 2.2432432432432434,
+      "rel_se": 2.0580137151235602,
+      "se": 0.08301847675839219,
+      "variant": "a1"
+     }
+    ]
+   }
+  },
+  {
+   "name": "conversion, rates near 1",
+   "kind": "mean",
+   "cuped": false,
+   "arms": [
+    {
+     "n": 5000,
+     "x": 4990,
+     "xx": 4990
+    },
+    {
+     "n": 5100,
+     "x": 5000,
+     "xx": 5000
+    }
+   ],
+   "expected": {
+    "variants": [
+     {
+      "mean": 0.998,
+      "users": 5000,
+      "variance": 0.001996399279855971,
+      "variant": "a0"
+     },
+     {
+      "mean": 0.9803921568627451,
+      "users": 5100,
+      "variance": 0.01922714565331917,
+      "variant": "a1"
+     }
+    ],
+    "comparisons": [
+     {
+      "ci95": [
+       -0.021609870946841917,
+       -0.013605815327667966
+      ],
+      "control": "a0",
+      "diff": -0.01760784313725494,
+      "p": 6.504435901904339e-18,
+      "rel_diff": -0.017643129396047036,
+      "rel_se": 0.0020425510967484175,
+      "se": 0.002041888443437971,
+      "variant": "a1"
+     }
+    ]
+   }
+  },
+  {
+   "name": "conversion, treatment has none",
+   "kind": "mean",
+   "cuped": false,
+   "arms": [
+    {
+     "n": 50,
+     "x": 5,
+     "xx": 5
+    },
+    {
+     "n": 60,
+     "x": 0,
+     "xx": 0
+    }
+   ],
+   "expected": {
+    "variants": [
+     {
+      "mean": 0.1,
+      "users": 50,
+      "variance": 0.09183673469387738,
+      "variant": "a0"
+     },
+     {
+      "mean": 0,
+      "users": 60,
+      "variance": 0,
+      "variant": "a1"
+     }
+    ],
+    "comparisons": [
+     {
+      "ci95": [
+       -0.18399845648028795,
+       -0.016001543519712058
+      ],
+      "control": "a0",
+      "diff": -0.1,
+      "p": 0.019630657257290577,
+      "rel_diff": -1,
+      "rel_se": 0,
+      "se": 0.042857142857142816,
+      "variant": "a1"
+     }
+    ]
+   }
+  },
+  {
+   "name": "conversion, control has none",
+   "kind": "mean",
+   "cuped": false,
+   "arms": [
+    {
+     "n": 50,
+     "x": 0,
+     "xx": 0
+    },
+    {
+     "n": 60,
+     "x": 6,
+     "xx": 6
+    }
+   ],
+   "expected": {
+    "variants": [
+     {
+      "mean": 0,
+      "users": 50,
+      "variance": 0,
+      "variant": "a0"
+     },
+     {
+      "mean": 0.1,
+      "users": 60,
+      "variance": 0.09152542372881338,
+      "variant": "a1"
+     }
+    ],
+    "comparisons": [
+     {
+      "ci95": [
+       0.023450326987328296,
+       0.17654967301267172
+      ],
+      "control": "a0",
+      "diff": 0.1,
+      "p": 0.010455718933296339,
+      "rel_diff": null,
+      "rel_se": null,
+      "se": 0.03905667329424712,
+      "variant": "a1"
+     }
+    ]
+   }
+  },
+  {
+   "name": "conversion, no arm has any",
+   "kind": "mean",
+   "cuped": false,
+   "arms": [
+    {
+     "n": 50,
+     "x": 0,
+     "xx": 0
+    },
+    {
+     "n": 60,
+     "x": 0,
+     "xx": 0
+    }
+   ],
+   "expected": {
+    "variants": [
+     {
+      "mean": 0,
+      "users": 50,
+      "variance": 0,
+      "variant": "a0"
+     },
+     {
+      "mean": 0,
+      "users": 60,
+      "variance": 0,
+      "variant": "a1"
+     }
+    ],
+    "comparisons": [
+     {
+      "ci95": null,
+      "control": "a0",
+      "diff": 0,
+      "p": null,
+      "rel_diff": null,
+      "rel_se": null,
+      "se": 0,
+      "variant": "a1"
+     }
+    ]
+   }
+  },
+  {
+   "name": "conversion, three arms",
+   "kind": "mean",
+   "cuped": false,
+   "arms": [
+    {
+     "n": 3000,
+     "x": 300,
+     "xx": 300
+    },
+    {
+     "n": 2950,
+     "x": 340,
+     "xx": 340
+    },
+    {
+     "n": 3040,
+     "x": 280,
+     "xx": 280
+    }
+   ],
+   "expected": {
+    "variants": [
+     {
+      "mean": 0.1,
+      "users": 3000,
+      "variance": 0.09003001000332644,
+      "variant": "a0"
+     },
+     {
+      "mean": 0.1152542372881356,
+      "users": 2950,
+      "variance": 0.1020052761349679,
+      "variant": "a1"
+     },
+     {
+      "mean": 0.09210526315789473,
+      "users": 3040,
+      "variance": 0.08364939990649148,
+      "variant": "a2"
+     }
+    ],
+    "comparisons": [
+     {
+      "ci95": [
+       -0.0004973462665806769,
+       0.031005820842851854
+      ],
+      "control": "a0",
+      "diff": 0.015254237288135589,
+      "p": 0.05768562810971331,
+      "rel_diff": 0.1525423728813559,
+      "rel_se": 0.08627975736747903,
+      "se": 0.008036669897489315,
+      "variant": "a1"
+     },
+     {
+      "ci95": [
+       -0.022760292101661396,
+       0.006970818417450848
+      ],
+      "control": "a0",
+      "diff": -0.007894736842105274,
+      "p": 0.29792685115170014,
+      "rel_diff": -0.07894736842105274,
+      "rel_se": 0.07278384070769482,
+      "se": 0.007584606338082601,
+      "variant": "a2"
+     }
+    ]
+   }
+  },
+  {
+   "name": "an arm with no users",
+   "kind": "mean",
+   "cuped": false,
+   "arms": [
+    {
+     "n": 200,
+     "x": 20,
+     "xx": 20
+    },
+    {
+     "n": 0,
+     "x": 0,
+     "xx": 0
+    }
+   ],
+   "expected": {
+    "variants": [
+     {
+      "mean": 0.1,
+      "users": 200,
+      "variance": 0.09045226130653411,
+      "variant": "a0"
+     },
+     {
+      "mean": null,
+      "users": 0,
+      "variance": null,
+      "variant": "a1"
+     }
+    ],
+    "comparisons": [
+     {
+      "ci95": null,
+      "control": "a0",
+      "diff": null,
+      "p": null,
+      "rel_diff": null,
+      "rel_se": null,
+      "se": null,
+      "variant": "a1"
+     }
+    ]
+   }
+  },
+  {
+   "name": "an arm with one user",
+   "kind": "mean",
+   "cuped": false,
+   "arms": [
+    {
+     "n": 200,
+     "x": 20,
+     "xx": 20
+    },
+    {
+     "n": 1,
+     "x": 1,
+     "xx": 1
+    }
+   ],
+   "expected": {
+    "variants": [
+     {
+      "mean": 0.1,
+      "users": 200,
+      "variance": 0.09045226130653411,
+      "variant": "a0"
+     },
+     {
+      "mean": 1,
+      "users": 1,
+      "variance": null,
+      "variant": "a1"
+     }
+    ],
+    "comparisons": [
+     {
+      "ci95": null,
+      "control": "a0",
+      "diff": 0.9,
+      "p": null,
+      "rel_diff": 9,
+      "rel_se": null,
+      "se": null,
+      "variant": "a1"
+     }
+    ]
+   }
+  },
+  {
+   "name": "revenue",
+   "kind": "mean",
+   "cuped": false,
+   "arms": [
+    {
+     "n": 4000,
+     "x": 48973.52000000006,
+     "xx": 2618062.3329999996
+    },
+    {
+     "n": 4100,
+     "x": 53409.14999999996,
+     "xx": 3138936.652700001
+    }
+   ],
+   "expected": {
+    "variants": [
+     {
+      "mean": 12.243380000000016,
+      "users": 4000,
+      "variance": 504.7414147793204,
+      "variant": "a0"
+     },
+     {
+      "mean": 13.026621951219502,
+      "users": 4100,
+      "variance": 596.046803345694,
+      "variant": "a1"
+     }
+    ],
+    "comparisons": [
+     {
+      "ci95": [
+       -0.23812802716223413,
+       1.8046119296012055
+      ],
+      "control": "a0",
+      "diff": 0.7832419512194857,
+      "p": 0.1328372923104909,
+      "rel_diff": 0.06397268983070727,
+      "rel_se": 0.04384939882834771,
+      "se": 0.5211167074691964,
+      "variant": "a1"
+     }
+    ]
+   }
+  },
+  {
+   "name": "revenue, three arms",
+   "kind": "mean",
+   "cuped": false,
+   "arms": [
+    {
+     "n": 900,
+     "x": 10795.250000000005,
+     "xx": 573975.9947
+    },
+    {
+     "n": 950,
+     "x": 11010.629999999997,
+     "xx": 548784.3317000001
+    },
+    {
+     "n": 1000,
+     "x": 13308.56,
+     "xx": 810998.4906
+    }
+   ],
+   "expected": {
+    "variants": [
+     {
+      "mean": 11.994722222222228,
+      "users": 900,
+      "variance": 494.42710748671726,
+      "variant": "a0"
+     },
+     {
+      "mean": 11.59013684210526,
+      "users": 950,
+      "variance": 443.8036072520649,
+      "variant": "a1"
+     },
+     {
+      "mean": 13.30856,
+      "users": 1000,
+      "variance": 634.5152365629566,
+      "variant": "a2"
+     }
+    ],
+    "comparisons": [
+     {
+      "ci95": [
+       -2.3806773524727785,
+       1.571506592238842
+      ],
+      "control": "a0",
+      "diff": -0.4045853801169681,
+      "p": 0.6882115328893921,
+      "rel_diff": -0.03373028342143731,
+      "rel_se": 0.08253587133420545,
+      "se": 1.0082287164167156,
+      "variant": "a1"
+     },
+     {
+      "ci95": [
+       -0.8187243511514342,
+       3.446399906706979
+      ],
+      "control": "a0",
+      "diff": 1.3138377777777723,
+      "p": 0.22723857026643762,
+      "rel_diff": 0.10953465644612163,
+      "rel_se": 0.09545113404914961,
+      "se": 1.08806189590757,
+      "variant": "a2"
+     }
+    ]
+   }
+  },
+  {
+   "name": "revenue with CUPED",
+   "kind": "mean",
+   "cuped": true,
+   "arms": [
+    {
+     "n": 3000,
+     "x": 35771.979999999996,
+     "xx": 1926644.6612000011,
+     "y": 51478.04000000005,
+     "yy": 1525546.4637999965,
+     "xy": 1513060.7446999985
+    },
+    {
+     "n": 3100,
+     "x": 41574.55000000002,
+     "xx": 2387490.084900002,
+     "y": 56029.549999999996,
+     "yy": 1770116.8824999968,
+     "xy": 1846943.6384000005
+    }
+   ],
+   "expected": {
+    "variants": [
+     {
+      "mean": 12.586571810669188,
+      "users": 3000,
+      "variance": 80.48949085854701,
+      "variant": "a0"
+     },
+     {
+      "mean": 12.769940183223373,
+      "users": 3100,
+      "variance": 79.29769770375233,
+      "variant": "a1"
+     }
+    ],
+    "comparisons": [
+     {
+      "ci95": [
+       -0.26532955505902944,
+       0.6320663001673986
+      ],
+      "control": "a0",
+      "diff": 0.1833683725541846,
+      "p": 0.42314665631800596,
+      "rel_diff": 0.014568571594590178,
+      "rel_se": 0.018324697498540578,
+      "se": 0.22893172076246607,
+      "variant": "a1"
+     }
+    ],
+    "theta": 1.4253646038730314
+   }
+  },
+  {
+   "name": "CUPED, every covariate equal",
+   "kind": "mean",
+   "cuped": true,
+   "arms": [
+    {
+     "n": 500,
+     "x": 6664.269999999994,
+     "xx": 351442.8041000002,
+     "y": 1500,
+     "yy": 4500,
+     "xy": 19992.810000000005
+    },
+    {
+     "n": 480,
+     "x": 5842.890000000001,
+     "xx": 332630.8571,
+     "y": 1440,
+     "yy": 4320,
+     "xy": 17528.67
+    }
+   ],
+   "expected": {
+    "variants": [
+     {
+      "mean": 13.328539999999988,
+      "users": 500,
+      "variance": 526.2882060805656,
+      "variant": "a0"
+     },
+     {
+      "mean": 12.172687500000002,
+      "users": 480,
+      "variance": 545.9440146829388,
+      "variant": "a1"
+     }
+    ],
+    "comparisons": [
+     {
+      "ci95": [
+       -4.056307688208021,
+       1.7446026882080496
+      ],
+      "control": "a0",
+      "diff": -1.1558524999999857,
+      "p": 0.434767258771634,
+      "rel_diff": -0.0867201133807594,
+      "rel_se": 0.10650967169086513,
+      "se": 1.4798512682306695,
+      "variant": "a1"
+     }
+    ],
+    "theta": 0
+   }
+  },
+  {
+   "name": "ratio",
+   "kind": "ratio",
+   "cuped": false,
+   "arms": [
+    {
+     "n": 3000,
+     "x": 91249.89999999992,
+     "xx": 9113770.69,
+     "y": 3047,
+     "yy": 9055,
+     "xy": 272026.4
+    },
+    {
+     "n": 3050,
+     "x": 102537.79999999987,
+     "xx": 11237688.339999992,
+     "y": 3126,
+     "yy": 9420,
+     "xy": 309171.9000000003
+    }
+   ],
+   "expected": {
+    "variants": [
+     {
+      "denominator_mean": 1.0156666666666667,
+      "estimate_variance": 0.10146963146740055,
+      "numerator_mean": 30.41663333333331,
+      "ratio": 29.947456514604504,
+      "users": 3000,
+      "variant": "a0"
+     },
+     {
+      "denominator_mean": 1.0249180327868852,
+      "estimate_variance": 0.1116245775846176,
+      "numerator_mean": 33.61895081967209,
+      "ratio": 32.801599488163745,
+      "users": 3050,
+      "variant": "a1"
+     }
+    ],
+    "comparisons": [
+     {
+      "ci95": [
+       1.9493818840987625,
+       3.758904063019721
+      ],
+      "control": "a0",
+      "diff": 2.8541429735592416,
+      "p": 6.294776807603985e-10,
+      "rel_diff": 0.09530502105136572,
+      "rel_se": 0.016130597968682797,
+      "se": 0.46162128314454715,
+      "variant": "a1"
+     }
+    ]
+   }
+  },
+  {
+   "name": "ratio, three arms",
+   "kind": "ratio",
+   "cuped": false,
+   "arms": [
+    {
+     "n": 800,
+     "x": 16011.699999999993,
+     "xx": 831843.15,
+     "y": 1030,
+     "yy": 3136,
+     "xy": 48705.59999999999
+    },
+    {
+     "n": 820,
+     "x": 14250.399999999992,
+     "xx": 727873.9800000002,
+     "y": 946,
+     "yy": 2836,
+     "xy": 42833.4
+    },
+    {
+     "n": 790,
+     "x": 11658.099999999993,
+     "xx": 521283.4899999998,
+     "y": 868,
+     "yy": 2618,
+     "xy": 35045.799999999974
+    }
+   ],
+   "expected": {
+    "variants": [
+     {
+      "denominator_mean": 1.2875,
+      "estimate_variance": 0.07115232653203442,
+      "numerator_mean": 20.01462499999999,
+      "ratio": 15.545339805825234,
+      "users": 800,
+      "variant": "a0"
+     },
+     {
+      "denominator_mean": 1.1536585365853658,
+      "estimate_variance": 0.0905614721872717,
+      "numerator_mean": 17.378536585365843,
+      "ratio": 15.063847780126842,
+      "users": 820,
+      "variant": "a1"
+     },
+     {
+      "denominator_mean": 1.09873417721519,
+      "estimate_variance": 0.06930351754403914,
+      "numerator_mean": 14.757088607594929,
+      "ratio": 13.43099078341013,
+      "users": 790,
+      "variant": "a2"
+     }
+    ],
+    "comparisons": [
+     {
+      "ci95": [
+       -1.2696651656354447,
+       0.3066811142386605
+      ],
+      "control": "a0",
+      "diff": -0.4814920256983921,
+      "p": 0.23117613482512056,
+      "rel_diff": -0.030973399855689535,
+      "rel_se": 0.025519186379294224,
+      "se": 0.4021365423824427,
+      "variant": "a1"
+     },
+     {
+      "ci95": [
+       -2.8488933309112445,
+       -1.3798047139189658
+      ],
+      "control": "a0",
+      "diff": -2.114349022415105,
+      "p": 1.6842017251554884e-8,
+      "rel_diff": -0.13601175971867818,
+      "rel_se": 0.02250715720447001,
+      "se": 0.3747743909021447,
+      "variant": "a2"
+     }
+    ]
+   }
+  },
+  {
+   "name": "ratio, control denominator is 0",
+   "kind": "ratio",
+   "cuped": false,
+   "arms": [
+    {
+     "n": 3,
+     "x": 0,
+     "xx": 0,
+     "y": 0,
+     "yy": 0,
+     "xy": 0
+    },
+    {
+     "n": 50,
+     "x": 701.0000000000001,
+     "xx": 30054.34,
+     "y": 48,
+     "yy": 128,
+     "xy": 1905.8000000000006
+    }
+   ],
+   "expected": {
+    "variants": [
+     {
+      "denominator_mean": 0,
+      "estimate_variance": null,
+      "numerator_mean": 0,
+      "ratio": null,
+      "users": 3,
+      "variant": "a0"
+     },
+     {
+      "denominator_mean": 0.96,
+      "estimate_variance": 0.7481017435909518,
+      "numerator_mean": 14.020000000000003,
+      "ratio": 14.60416666666667,
+      "users": 50,
+      "variant": "a1"
+     }
+    ],
+    "comparisons": [
+     {
+      "ci95": null,
+      "control": "a0",
+      "diff": null,
+      "p": null,
+      "rel_diff": null,
+      "rel_se": null,
+      "se": null,
+      "variant": "a1"
+     }
+    ]
+   }
+  },
+  {
+   "name": "ratio, an arm with no users",
+   "kind": "ratio",
+   "cuped": false,
+   "arms": [
+    {
+     "n": 50,
+     "x": 579.2,
+     "xx": 25244.72,
+     "y": 45,
+     "yy": 145,
+     "xy": 1802.3000000000002
+    },
+    {
+     "n": 0,
+     "x": 0,
+     "xx": 0,
+     "y": 0,
+     "yy": 0,
+     "xy": 0
+    }
+   ],
+   "expected": {
+    "variants": [
+     {
+      "denominator_mean": 0.9,
+      "estimate_variance": 1.4467173433616733,
+      "numerator_mean": 11.584000000000001,
+      "ratio": 12.871111111111112,
+      "users": 50,
+      "variant": "a0"
+     },
+     {
+      "denominator_mean": null,
+      "estimate_variance": null,
+      "numerator_mean": null,
+      "ratio": null,
+      "users": 0,
+      "variant": "a1"
+     }
+    ],
+    "comparisons": [
+     {
+      "ci95": null,
+      "control": "a0",
+      "diff": null,
+      "p": null,
+      "rel_diff": null,
+      "rel_se": null,
+      "se": null,
+      "variant": "a1"
+     }
+    ]
+   }
+  }
+ ]
+}

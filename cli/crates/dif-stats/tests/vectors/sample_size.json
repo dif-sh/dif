@@ -1,0 +1,118 @@
+{
+ "source": "app supabase/functions/_shared/stats.ts",
+ "rate": [
+  {
+   "p0": 0.05,
+   "mde_rel": 0.1,
+   "alpha": 0.05,
+   "power": 0.8,
+   "expected": 31234
+  },
+  {
+   "p0": 0.05,
+   "mde_rel": 0.1,
+   "alpha": 0.025,
+   "power": 0.8,
+   "expected": 37824
+  },
+  {
+   "p0": 0.3,
+   "mde_rel": 0.05,
+   "alpha": 0.05,
+   "power": 0.9,
+   "expected": 19887
+  },
+  {
+   "p0": 0.9,
+   "mde_rel": 0.1,
+   "alpha": 0.05,
+   "power": 0.8,
+   "expected": 100
+  },
+  {
+   "p0": 0.95,
+   "mde_rel": 0.1,
+   "alpha": 0.05,
+   "power": 0.8,
+   "expected": null
+  },
+  {
+   "p0": 0,
+   "mde_rel": 0.1,
+   "alpha": 0.05,
+   "power": 0.8,
+   "expected": null
+  },
+  {
+   "p0": 0.2,
+   "mde_rel": 0,
+   "alpha": 0.05,
+   "power": 0.8,
+   "expected": null
+  },
+  {
+   "p0": 0.004,
+   "mde_rel": 0.1,
+   "alpha": 0.016666666666666666,
+   "power": 0.8,
+   "expected": 547319
+  },
+  {
+   "p0": 0.5,
+   "mde_rel": -0.1,
+   "alpha": 0.05,
+   "power": 0.8,
+   "expected": 1565
+  }
+ ],
+ "mean": [
+  {
+   "mean": 12.4,
+   "variance": 900,
+   "mde_rel": 0.1,
+   "alpha": 0.05,
+   "power": 0.8,
+   "expected": 9189
+  },
+  {
+   "mean": 12.4,
+   "variance": 900,
+   "mde_rel": 0.1,
+   "alpha": 0.025,
+   "power": 0.8,
+   "expected": 11128
+  },
+  {
+   "mean": -3,
+   "variance": 4,
+   "mde_rel": 0.05,
+   "alpha": 0.05,
+   "power": 0.9,
+   "expected": 3736
+  },
+  {
+   "mean": 0,
+   "variance": 4,
+   "mde_rel": 0.1,
+   "alpha": 0.05,
+   "power": 0.8,
+   "expected": null
+  },
+  {
+   "mean": 5,
+   "variance": 0,
+   "mde_rel": 0.1,
+   "alpha": 0.05,
+   "power": 0.8,
+   "expected": null
+  },
+  {
+   "mean": 0.6,
+   "variance": 2.2,
+   "mde_rel": 0.1,
+   "alpha": 0.016666666666666666,
+   "power": 0.8,
+   "expected": 12796
+  }
+ ]
+}
