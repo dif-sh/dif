@@ -76,12 +76,23 @@ Plus `dif scaffold-audiences` to pull in starter audience resolvers into an exis
 - **E011** — `dif/tracking-plan.yaml` invalid YAML or schema.
 - **E012** — Bad event name in the tracking plan (empty, over 128 bytes, leading `$`, whitespace or control characters).
 - **E013** — Duplicate event name in the tracking plan.
+- **E014** — Metric file `dif/metrics/<id>.yaml` does not parse.
+- **E015** — Metric id breaks the id rule or is not the file name.
+- **E016** — Metric key does not fit its kind, or a value is out of range.
+- **E017** — Experiment metric has no `dif/metrics/<id>.yaml`, and other metric files exist.
+- **E018** — `dif/goals.yaml` does not parse.
+- **E019** — Goal is not valid (id, metric, conversion metric, owner).
+- **E020** — Observation in `dif/observations/` is not valid.
+- **E021** — Observation refers to a metric, surface or experiment that does not exist.
 - **W001** — Call site references an experiment that isn't active (warning). The scan skips hidden and gitignored paths. Add more globs to `build.ignore` in `dif/config.yaml`.
 - **W002** — Audience file has no matching entry in `audience_attributes` (warning).
 - **W003** — Legacy `exposure:` block in `dif/config.yaml`, superseded by `events:` (warning).
 - **W004** — Active experiment file's `status:` isn't `active` (warning).
 - **W005** — Active experiment while `features.experiments` is false in `dif/config.yaml` (warning).
 - **W006** — Experiment metric not in `dif/tracking-plan.yaml` (warning; only when the file exists). A metric name that fails the E012 rule cannot be planned; its help says so and the warning is expected.
+- **W007** — Experiment metric has no `dif/metrics/<id>.yaml`, and no metric file exists (warning).
+- **W008** — Metric event not in `dif/tracking-plan.yaml` (warning; only when the file exists).
+- **W009** — Metric `value` or filter key not in the planned event's `props` (warning).
 
 ## Before drafting an experiment
 

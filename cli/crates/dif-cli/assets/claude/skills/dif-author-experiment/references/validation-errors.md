@@ -1,6 +1,6 @@
 # dif validate error codes
 
-`dif validate` collects all errors before exiting (not fail-fast), so one run shows the full picture. Errors abort the build; warnings don't. Codes E001 / E003-E013 are errors; W001-W006 are warnings.
+`dif validate` collects all errors before exiting (not fail-fast), so one run shows the full picture. Errors abort the build; warnings don't. Codes E001 / E003-E021 are errors; W001-W009 are warnings.
 
 (There is intentionally no E002 — it was reserved during design and never used. The gap is preserved so existing codes don't renumber.)
 
@@ -83,6 +83,54 @@ Two events in `dif/tracking-plan.yaml` share the same `name`.
 
 **Fix:** keep one entry per event name.
 
+### E014 — metric file does not parse
+
+A `dif/metrics/<id>.yaml` file has bad YAML, an unknown key, a missing required key (`version`, `id`, `kind`, `direction`), a wrong type, an unknown `kind` or `direction`, or a `version` that is not `1`.
+
+**Fix:** open the file at the line reported. `kind` is `count`, `unique_users`, `sum`, `conversion` or `ratio`. `direction` is `increase` or `decrease`.
+
+### E015 — metric id is not valid
+
+The metric `id` does not match `^[a-z][a-z0-9_-]{0,63}$`, or it is not equal to the file name without `.yaml`.
+
+**Fix:** make `id` and the file name the same lowercase id.
+
+### E016 — metric key does not fit its kind
+
+A key is missing for the kind, is not allowed on the kind, or has a value out of range. Examples: `sum` with no `value`; `conversion` with no `window_days`; `window_days` not 1 to 90; `window_days` on `unique_users`; `numerator` on `count`; `event` on `ratio`; an empty `filter` list; a filter entry with two keys or a mapping value; an `event` that breaks the tracking plan name rule (a leading `$` is allowed).
+
+**Fix:** follow the message. Each kind uses only its own keys.
+
+### E017 — experiment metric has no file
+
+A draft or active experiment names a primary or guardrail metric with no `dif/metrics/<id>.yaml`, and the workspace has at least one metric file. With no metric file at all, the same case is W007.
+
+**Fix:** create `dif/metrics/<id>.yaml`, or use the id of a metric that has a file.
+
+### E018 — goals file does not parse
+
+`dif/goals.yaml` has bad YAML, an unknown key, a missing required key, a wrong type, an unknown `period` (use `day`, `week` or `month`), a target that is not finite, or a `version` that is not `1`.
+
+**Fix:** open the file at the line reported.
+
+### E019 — goal is not valid
+
+A goal id breaks the id rule or is used twice, its metric has no file, its metric is a `conversion`, or its `owner` is not an email.
+
+**Fix:** follow the message. A goal cannot use a `conversion` metric.
+
+### E020 — observation is not valid
+
+A `dif/observations/*.md` file name is not `<YYYY-MM-DD>-<slug>.md`, the front matter does not parse or has an unknown or missing key, `version` is not `1`, `date` is not the file name's date, `title` is empty or more than one line, `period.start` is after `period.end`, or the body is empty.
+
+**Fix:** follow the message.
+
+### E021 — observation refers to something that does not exist
+
+An observation lists a metric with no file, a surface with no file, or an experiment that is not in `experiments/active/` or `experiments/concluded/`.
+
+**Fix:** fix the id, or remove it from the list.
+
 ## Warnings (non-fatal)
 
 ### W001 — orphan ref
@@ -124,3 +172,23 @@ An experiment under `experiments/active/` with status `draft` or `active` names 
 **Fix:** add the event to `dif/tracking-plan.yaml` with the `dif.track()` call that sends it, or fix the spelling. The name must match exactly.
 
 If the metric name fails the E012 rule (whitespace, control characters, a leading `$`, or over 128 bytes), it cannot go in the plan. The help says so, and the warning stays while the experiment uses that name. It does not stop `dif build`. Do not edit the experiment to silence it.
+
+The warning applies only to a metric with no `dif/metrics/<id>.yaml`. A metric with a file is checked through its own `event` (W008).
+
+### W007 — experiment metric has no file
+
+A draft or active experiment names a metric with no `dif/metrics/<id>.yaml`, and the workspace has no metric file. Workspaces from before metric files see this warning. The first metric file makes it E017.
+
+**Fix:** create `dif/metrics/<id>.yaml` for each metric the experiment uses.
+
+### W008 — metric event not in the tracking plan
+
+A metric's `event` (or a ratio part's) is not in `dif/tracking-plan.yaml` and does not start with `$`. It only runs when that file exists.
+
+**Fix:** add the event to the plan, or fix the spelling.
+
+### W009 — metric property not in the event's props
+
+A metric's `value` or a filter key is not in the `props` of its planned event. It only runs when the event is in the plan and lists `props`.
+
+**Fix:** add the property to the event's `props`, or fix the spelling.

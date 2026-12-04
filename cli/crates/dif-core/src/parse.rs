@@ -117,7 +117,7 @@ pub fn parse_experiment_str(source: &str) -> Result<ParsedExperiment, ParseError
 ///
 /// The frontmatter must be the first thing in the file — starting at byte 0
 /// with `---\n` (or `---\r\n`) and closed by a `---` line.
-fn split_frontmatter(source: &str) -> Result<(&str, usize), ParseError> {
+pub(crate) fn split_frontmatter(source: &str) -> Result<(&str, usize), ParseError> {
     let body_after_open = if let Some(s) = source.strip_prefix("---\n") {
         source.len() - s.len()
     } else if let Some(s) = source.strip_prefix("---\r\n") {

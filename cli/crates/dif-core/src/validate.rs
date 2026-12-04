@@ -17,12 +17,23 @@
 //! - `E011` tracking plan does not parse
 //! - `E012` tracking plan event name is invalid
 //! - `E013` tracking plan event name is duplicated
+//! - `E014` metric file does not parse
+//! - `E015` metric id is invalid or not the file name
+//! - `E016` metric key does not fit its kind, or is out of range
+//! - `E017` experiment metric has no file, and metric files exist
+//! - `E018` `dif/goals.yaml` does not parse
+//! - `E019` goal is not valid
+//! - `E020` observation is not valid
+//! - `E021` observation refers to something that does not exist
 //! - `W001` orphan ref (call site references no active experiment)
 //! - `W002` orphan audience file (not declared in `audience_attributes`)
 //! - `W003` legacy `exposure:` block (superseded by `events:`)
 //! - `W004` active experiment file's `status:` isn't `active`
 //! - `W005` active experiment while `features.experiments` is false
 //! - `W006` experiment metric missing from the tracking plan
+//! - `W007` experiment metric has no file, and no metric files exist
+//! - `W008` metric event missing from the tracking plan
+//! - `W009` metric value or filter key missing from the event's props
 
 use crate::{
     diag::{Diagnostic, Report},
@@ -53,6 +64,10 @@ pub fn run(workspace: &Workspace) -> Report {
     duplicate_experiment_ids(workspace, &mut report);
     duplicate_variant_ids(workspace, &mut report);
     untracked_metrics(workspace, &mut report);
+    metric_refs(workspace, &mut report);
+    metric_events(workspace, &mut report);
+    goals(workspace, &mut report);
+    observation_refs(workspace, &mut report);
     sort_report(&mut report);
     report
 }
@@ -65,13 +80,18 @@ pub fn schema(workspace: &Workspace, report: &mut Report) {
     }
 }
 
-/// `owner` must be a syntactically valid email.
-pub fn owner(workspace: &Workspace, report: &mut Report) {
+fn is_email(s: &str) -> bool {
     // Permissive email check: one `@`, at least one `.` after it. Not RFC,
     // just enough to reject `unknown` / empty / obvious typos.
-    let email = Regex::new(r"^[^\s@]+@[^\s@]+\.[^\s@]+$").expect("static regex");
+    Regex::new(r"^[^\s@]+@[^\s@]+\.[^\s@]+$")
+        .expect("static regex")
+        .is_match(s)
+}
+
+/// `owner` must be a syntactically valid email.
+pub fn owner(workspace: &Workspace, report: &mut Report) {
     for parsed in workspace.active.iter().chain(workspace.concluded.iter()) {
-        if !email.is_match(&parsed.spec.owner) {
+        if !is_email(&parsed.spec.owner) {
             report.errors.push(simple_error(
                 "E003",
                 format!("`owner` is not a valid email: `{}`", parsed.spec.owner),
@@ -418,7 +438,7 @@ pub fn untracked_metrics(workspace: &Workspace, report: &mut Report) {
         return;
     };
     for (parsed, name) in workspace.live_metrics() {
-        if plan.contains(name) {
+        if plan.contains(name) || workspace.metric(name).is_some() {
             continue;
         }
         let help = match crate::tracking_plan::name_problem(name) {
@@ -435,6 +455,172 @@ pub fn untracked_metrics(workspace: &Workspace, report: &mut Report) {
             workspace,
             Some(&help),
         ));
+    }
+}
+
+/// Live experiment metrics must resolve to `dif/metrics/<id>.yaml`.
+/// Old workspaces with no metric file get a warning only.
+pub fn metric_refs(workspace: &Workspace, report: &mut Report) {
+    let strict = !workspace.metrics.is_empty();
+    for (parsed, id) in workspace.live_metrics() {
+        if workspace.metric(id).is_some() {
+            continue;
+        }
+        let diag = simple_error(
+            if strict { "E017" } else { "W007" },
+            format!("metric `{id}` has no file at dif/metrics/{id}.yaml"),
+            parsed,
+            workspace,
+            Some(&format!(
+                "Create `dif/metrics/{id}.yaml`, or use the id of a metric that has a file."
+            )),
+        );
+        if strict {
+            report.errors.push(diag);
+        } else {
+            report.warnings.push(diag);
+        }
+    }
+}
+
+/// Check metric events against the tracking plan, when it exists.
+pub fn metric_events(workspace: &Workspace, report: &mut Report) {
+    let Some(plan) = &workspace.tracking_plan else {
+        return;
+    };
+    for parsed in &workspace.metrics {
+        let Some(metric) = &parsed.metric else {
+            continue;
+        };
+        let file = relative_path(&parsed.path, &workspace.root);
+        let warn = |code: &str, message: String, help: &str| Diagnostic {
+            code: code.to_string(),
+            message,
+            file: file.clone(),
+            line: 1,
+            column: 1,
+            help: Some(help.to_string()),
+        };
+        for (event, value, filter) in metric.parts() {
+            let Some(planned) = plan.events.iter().find(|e| e.name == event) else {
+                if !event.starts_with('$') {
+                    report.warnings.push(warn(
+                        "W008",
+                        format!("metric event `{event}` is not in dif/tracking-plan.yaml"),
+                        "Add the event to dif/tracking-plan.yaml, or fix the spelling.",
+                    ));
+                }
+                continue;
+            };
+            let Some(props) = &planned.props else {
+                continue;
+            };
+            let keys = value
+                .into_iter()
+                .chain(filter.iter().filter_map(|f| f.entry().map(|(k, _)| k)));
+            for key in keys {
+                if !props.contains(key) {
+                    report.warnings.push(warn(
+                        "W009",
+                        format!("property `{key}` is not in the props of event `{event}`"),
+                        "Add the property to the event's `props` in dif/tracking-plan.yaml, or fix the spelling.",
+                    ));
+                }
+            }
+        }
+    }
+}
+
+/// Goals in `dif/goals.yaml` must have valid ids, metrics and owners.
+pub fn goals(workspace: &Workspace, report: &mut Report) {
+    let Some(goals) = &workspace.goals else {
+        return;
+    };
+    let mut seen = HashSet::new();
+    for goal in &goals.goals {
+        let id = &goal.id;
+        let mut problems = Vec::new();
+        if !crate::analytics::is_valid_id(id) {
+            problems.push(format!(
+                "goal id `{id}` must match ^[a-z][a-z0-9_-]{{0,63}}$"
+            ));
+        }
+        if !seen.insert(id.as_str()) {
+            problems.push(format!("goal id `{id}` is used twice"));
+        }
+        match workspace.metric(&goal.metric) {
+            None => problems.push(format!(
+                "goal `{id}` metric `{}` has no file at dif/metrics/{}.yaml",
+                goal.metric, goal.metric
+            )),
+            Some(parsed) => {
+                let kind = parsed.metric.as_ref().map(|m| m.kind);
+                if kind == Some(crate::analytics::MetricKind::Conversion) {
+                    problems.push(format!(
+                        "goal `{id}` metric `{}` is a conversion; a goal cannot use it",
+                        goal.metric
+                    ));
+                }
+            }
+        }
+        if goal.owner.as_deref().is_some_and(|o| !is_email(o)) {
+            problems.push(format!("goal `{id}` owner is not a valid email"));
+        }
+        for message in problems {
+            report.errors.push(Diagnostic {
+                code: "E019".to_string(),
+                message,
+                file: paths::GOALS_FILE.to_string(),
+                line: 1,
+                column: 1,
+                help: None,
+            });
+        }
+    }
+}
+
+/// Observation metrics, surfaces and experiments must exist.
+pub fn observation_refs(workspace: &Workspace, report: &mut Report) {
+    let surfaces: HashSet<&str> = workspace
+        .surfaces
+        .iter()
+        .map(|s| s.surface.id.as_str())
+        .collect();
+    let experiments: HashSet<&str> = workspace
+        .active
+        .iter()
+        .chain(&workspace.concluded)
+        .map(|p| p.spec.id.as_str())
+        .collect();
+    for parsed in &workspace.observations {
+        let o = &parsed.observation;
+        let missing = o
+            .metrics
+            .iter()
+            .filter(|id| workspace.metric(id).is_none())
+            .map(|id| ("metric", id))
+            .chain(
+                o.surfaces
+                    .iter()
+                    .filter(|id| !surfaces.contains(id.as_str()))
+                    .map(|id| ("surface", id)),
+            )
+            .chain(
+                o.experiments
+                    .iter()
+                    .filter(|id| !experiments.contains(id.as_str()))
+                    .map(|id| ("experiment", id)),
+            );
+        for (what, id) in missing {
+            report.errors.push(Diagnostic {
+                code: "E021".to_string(),
+                message: format!("{what} `{id}` does not exist"),
+                file: relative_path(&parsed.path, &workspace.root),
+                line: 1,
+                column: 1,
+                help: None,
+            });
+        }
     }
 }
 
@@ -532,6 +718,9 @@ mod tests {
             audiences: vec![],
             call_sites: vec![],
             tracking_plan: None,
+            metrics: vec![],
+            goals: None,
+            observations: vec![],
             parse_errors: vec![],
         }
     }
@@ -552,11 +741,12 @@ created: 2026-01-01";
 
     #[test]
     fn clean_workspace_passes() {
-        let ws = make_workspace(
+        let mut ws = make_workspace(
             vec![parse(VALID_FRONTMATTER, "x")],
             vec![make_surface("home")],
             empty_config(),
         );
+        ws.metrics = vec![count_metric("m", "m")];
         let report = run(&ws);
         assert!(report.is_clean(), "expected clean: {:?}", report.errors);
         assert!(report.warnings.is_empty());
@@ -1161,5 +1351,173 @@ created: 2026-01-01";
         ws.tracking_plan = Some(plan_of(&["other"]));
         let report = run(&ws);
         assert!(report.is_clean());
+    }
+
+    fn metric_file(id: &str, yaml: &str) -> crate::analytics::ParsedMetric {
+        crate::analytics::ParsedMetric {
+            path: PathBuf::from(format!("/tmp/test/dif/metrics/{id}.yaml")),
+            id: id.to_string(),
+            metric: Some(serde_yaml::from_str(yaml).expect("metric fixture parses")),
+            valid: true,
+        }
+    }
+
+    fn count_metric(id: &str, event: &str) -> crate::analytics::ParsedMetric {
+        metric_file(
+            id,
+            &format!("version: 1\nid: {id}\nkind: count\nevent: {event}\ndirection: increase\n"),
+        )
+    }
+
+    fn codes_of(d: &[Diagnostic], code: &str) -> usize {
+        d.iter().filter(|d| d.code == code).count()
+    }
+
+    #[test]
+    fn unresolved_ref_is_w007_without_metric_files() {
+        let ws = make_workspace(
+            vec![parse(VALID_FRONTMATTER, "x")],
+            vec![make_surface("home")],
+            empty_config(),
+        );
+        let report = run(&ws);
+        assert_eq!(codes_of(&report.warnings, "W007"), 1);
+        assert!(report.is_clean());
+    }
+
+    #[test]
+    fn unresolved_ref_is_e017_once_any_metric_file_exists() {
+        let yaml = VALID_FRONTMATTER.replace("primary: m", "primary: m\n  guardrails: [m, g]");
+        let mut ws = make_workspace(
+            vec![parse(&yaml, "x")],
+            vec![make_surface("home")],
+            empty_config(),
+        );
+        ws.metrics = vec![count_metric("g", "g")];
+        let report = run(&ws);
+        assert_eq!(codes_of(&report.errors, "E017"), 1);
+        assert!(report.errors[0].message.contains("`m`"));
+        assert_eq!(codes_of(&report.warnings, "W007"), 0);
+    }
+
+    #[test]
+    fn concluded_and_archived_refs_are_not_checked() {
+        let mut ws = make_workspace(vec![], vec![make_surface("home")], empty_config());
+        ws.concluded = vec![parse(
+            &VALID_FRONTMATTER.replace("status: active", "status: concluded"),
+            "x",
+        )];
+        ws.metrics = vec![count_metric("g", "g")];
+        assert_eq!(codes_of(&run(&ws).errors, "E017"), 0);
+    }
+
+    #[test]
+    fn resolved_ref_skips_w006_and_checks_metric_event_w008() {
+        let mut ws = make_workspace(
+            vec![parse(VALID_FRONTMATTER, "x")],
+            vec![make_surface("home")],
+            empty_config(),
+        );
+        ws.tracking_plan = Some(plan_of(&["other"]));
+        ws.metrics = vec![
+            count_metric("m", "checkout_done"),
+            count_metric("pv", "$pageview"),
+        ];
+        let report = run(&ws);
+        assert!(w006(&report).is_empty());
+        let w008: Vec<_> = report
+            .warnings
+            .iter()
+            .filter(|d| d.code == "W008")
+            .collect();
+        assert_eq!(w008.len(), 1);
+        assert!(w008[0].message.contains("checkout_done"));
+        assert_eq!(w008[0].file, "dif/metrics/m.yaml");
+    }
+
+    #[test]
+    fn w008_needs_the_plan_file() {
+        let mut ws = make_workspace(vec![], vec![make_surface("home")], empty_config());
+        ws.metrics = vec![count_metric("m", "checkout_done")];
+        assert_eq!(codes_of(&run(&ws).warnings, "W008"), 0);
+    }
+
+    #[test]
+    fn value_or_filter_key_not_in_props_is_w009() {
+        let mut ws = make_workspace(vec![], vec![make_surface("home")], empty_config());
+        ws.tracking_plan = Some(
+            serde_yaml::from_str(
+                "events:\n  - {name: buy, kind: product, props: [amount, currency]}\n  - {name: open, kind: product}\n",
+            )
+            .unwrap(),
+        );
+        ws.metrics = vec![
+            metric_file(
+                "revenue",
+                "version: 1\nid: revenue\nkind: sum\nevent: buy\nvalue: total\nfilter:\n  - currency: usd\n  - plan: pro\ndirection: increase\n",
+            ),
+            metric_file(
+                "opens",
+                "version: 1\nid: opens\nkind: count\nevent: open\nfilter:\n  - plan: pro\ndirection: increase\n",
+            ),
+        ];
+        let report = run(&ws);
+        let w009: Vec<_> = report
+            .warnings
+            .iter()
+            .filter(|d| d.code == "W009")
+            .collect();
+        assert_eq!(w009.len(), 2, "{w009:?}");
+        assert!(w009.iter().any(|d| d.message.contains("`total`")));
+        assert!(w009.iter().any(|d| d.message.contains("`plan`")));
+    }
+
+    fn goals(yaml: &str) -> Option<crate::analytics::Goals> {
+        Some(serde_yaml::from_str(yaml).expect("goals fixture parses"))
+    }
+
+    #[test]
+    fn goal_rules_are_e019() {
+        let mut ws = make_workspace(vec![], vec![make_surface("home")], empty_config());
+        ws.metrics = vec![
+            count_metric("buyers", "buy"),
+            metric_file(
+                "conv",
+                "version: 1\nid: conv\nkind: conversion\nevent: buy\nwindow_days: 7\ndirection: increase\n",
+            ),
+        ];
+        ws.goals = goals(
+            "version: 1\ngoals:\n  - {id: ok, metric: buyers, target: 10, period: week, owner: a@b.co}\n  - {id: Bad, metric: buyers, target: 1, period: day}\n  - {id: ok, metric: buyers, target: 1, period: day}\n  - {id: nofile, metric: missing, target: 1, period: day}\n  - {id: isconv, metric: conv, target: 1, period: day}\n  - {id: owner, metric: buyers, target: 1, period: day, owner: nobody}\n",
+        );
+        let report = run(&ws);
+        assert_eq!(codes_of(&report.errors, "E019"), 5, "{:?}", report.errors);
+    }
+
+    fn observation(yaml: &str) -> crate::analytics::ParsedObservation {
+        crate::analytics::ParsedObservation {
+            path: PathBuf::from("/tmp/test/dif/observations/2026-12-04-note.md"),
+            observation: serde_yaml::from_str(yaml).expect("observation fixture parses"),
+            body: "Text.\n".into(),
+        }
+    }
+
+    #[test]
+    fn observation_unknown_refs_are_e021() {
+        let mut ws = make_workspace(
+            vec![parse(VALID_FRONTMATTER, "x")],
+            vec![make_surface("home")],
+            empty_config(),
+        );
+        ws.metrics = vec![count_metric("m", "m")];
+        ws.observations = vec![
+            observation(
+                "version: 1\ndate: 2026-12-04\ntitle: t\nmetrics: [m]\nsurfaces: [home]\nexperiments: [x]\n",
+            ),
+            observation(
+                "version: 1\ndate: 2026-12-04\ntitle: t\nmetrics: [nope]\nsurfaces: [chekout]\nexperiments: [y]\n",
+            ),
+        ];
+        let report = run(&ws);
+        assert_eq!(codes_of(&report.errors, "E021"), 3, "{:?}", report.errors);
     }
 }
