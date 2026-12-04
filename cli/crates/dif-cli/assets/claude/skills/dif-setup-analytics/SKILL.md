@@ -183,7 +183,7 @@ Tell the person:
 
 - What you changed, by file.
 - The table from Step 7.
-- When `dif site check` shows events: the page view count, and the `dashboard_url` from its result. Tell them to open it and sign in to claim the project.
+- When `dif site check --env live` shows events: the page view count, and the `dashboard_url` from its result. Tell them to open it. If they have not claimed the project yet, tell them to sign in there to claim it.
 - What is left for them: deploy, a consent decision if there is no CMP, and any dashboard step from Step 2.
 
 If there is no CMP, add: "dif analytics uses no cookies, but reading screen size and language may still need consent under ePrivacy rules in the EU. Decide whether you need a consent banner. If you add one, I can wire `dif.consent()` to it."
