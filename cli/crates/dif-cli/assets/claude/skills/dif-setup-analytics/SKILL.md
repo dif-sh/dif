@@ -124,12 +124,16 @@ events:
   - name: signup_completed
     kind: product
     where: src/routes/signup/+page.server.ts
-    props: [plan, source]
+    props:
+      plan: string
+      seats: number
   - name: pricing_cta_clicked
     kind: marketing
     where: src/routes/pricing/+page.svelte (data-dif-event)
     props: [plan]
 ```
+
+Give each prop a type: `string`, `number` or `boolean`. `dif build` then types `dif.track()` from the plan. A wrong event name or prop fails the type check. A list of names, such as `[plan]`, is also valid, but the props are not typed. With no `props`, the props are not typed. Use `props: []` for an event that sends no props. Only a literal event name is checked, not a `string` variable.
 
 Then run `dif validate`. `W006` means an experiment metric is missing from the plan. Fix the plan, or ask the person about the spelling. A W006 whose help says the name cannot go in the plan is expected; leave it.
 
@@ -183,6 +187,7 @@ Tell the person:
 
 - What you changed, by file.
 - The table from Step 7.
+- When `dif site check --env live` shows events: the page view count, and the `dashboard_url` from its result. Tell them to open it. If they have not claimed the project yet, tell them to sign in there to claim it.
 - What is left for them: deploy, a consent decision if there is no CMP, and any dashboard step from Step 2.
 
 If there is no CMP, add: "dif analytics uses no cookies, but reading screen size and language may still need consent under ePrivacy rules in the EU. Decide whether you need a consent banner. If you add one, I can wire `dif.consent()` to it."

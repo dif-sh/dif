@@ -410,7 +410,7 @@ These are cloud verbs. They need a login (`dif auth login`). `dif events` also n
 ```
 
 ### `dif site check --env <live|test> [--wait <seconds>] [--project <slug>]`
-It opens the check window, then reads the result. With `--wait`, it polls every 10 seconds until events arrive or the time ends. Output is the install-check object plus `ok` and `project`. `null` counts stay `null`. If no events arrive before `--wait` ends, it still exits 0. Read `status` and the counts; the exit code does not say whether events arrived.
+It opens the check window, then reads the result. With `--wait`, it polls every 10 seconds until events arrive or the time ends. Output is the install-check object plus `ok`, `project` and `dashboard_url`. `null` counts stay `null`. If no events arrive before `--wait` ends, it still exits 0. Read `status` and the counts; the exit code does not say whether events arrived.
 
 ### `dif events [--since <1h|24h|7d>] [--plan] [--project <slug>]`
 `--since` defaults to `24h`. Output has `ok`, `project`, `since` and `events`, with rows as the route sends them.
@@ -477,4 +477,5 @@ These tighten cases that v1 left open. None of them changes a name, a type or a 
 - No paid plan is needed to create a project or read its key. Additive errors: `bad_request`, `project_not_found` on the key route (section 6).
 - 2026-11-25: `dif site setup`, `dif site check` and `dif events`, the four `/v1/cli/projects/:slug/…` routes, and six new error codes are additive under Change rule 1 (sections 6 and 8).
 - 2026-11-25: `dif site` works with no `dif/` workspace. It no longer returns `no_workspace` (section 8).
+- 2026-12-04: `dif site check` adds `dashboard_url`. It is additive under Change rule 1 (section 8).
 - 2026-12-04: the dif analytics additions of section 9 are additive under Change rule 1. `dif conclude` makes a network call only with the new `--results` flag (sections 1 and 9).

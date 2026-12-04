@@ -108,10 +108,16 @@ pub fn run(args: Args, json: bool) -> Result<ExitCode, CmdError> {
             &RealClock,
         ),
     };
-    let value = match result {
+    let mut value = match result {
         Ok(v) => v,
         Err(e) => return Ok(rejected(&env, &session, e).report(json)),
     };
+    if let (SiteCommand::Check(_), Some(o)) = (&args.command, value.as_object_mut()) {
+        o.insert(
+            "dashboard_url".into(),
+            json!(format!("{}/{slug}", client.base())),
+        );
+    }
     if !print_json(json, &value) {
         print_human(&args.command, &value);
     }
@@ -129,11 +135,15 @@ fn print_human(cmd: &SiteCommand, value: &Value) {
             );
             println!("{}", key_line(value));
         }
-        SiteCommand::Check(_) => {
+        SiteCommand::Check(a) => {
             for line in value["lines"].as_array().into_iter().flatten() {
                 if let Some(s) = line.as_str() {
                     println!("{s}");
                 }
+            }
+            let url = value["dashboard_url"].as_str().unwrap_or_default();
+            for line in claim_lines(a.env, value, url) {
+                println!("{line}");
             }
         }
     }
@@ -244,6 +254,27 @@ fn setup(client: &Client, slug: &str, a: &SetupArgs) -> Result<Value, ApiError> 
 
 fn seen_events(v: &Value) -> bool {
     v["status"] == "seen" && v["accepted_last_hour"].as_u64().is_some_and(|n| n > 0)
+}
+
+/// Test-key events do not show on the dashboard.
+fn claim_lines(env: Env, v: &Value, dashboard_url: &str) -> Vec<String> {
+    if matches!(env, Env::Test) || !seen_events(v) {
+        return Vec::new();
+    }
+    let count = |n: u64, one: &str, many: &str| format!("{n} {}", if n == 1 { one } else { many });
+    let numbers = match v["pageviews_last_hour"].as_u64().filter(|n| *n > 0) {
+        Some(n) => count(n, "page view", "page views"),
+        None => count(
+            v["accepted_last_hour"].as_u64().unwrap_or(0),
+            "event",
+            "events",
+        ),
+    };
+    vec![
+        format!("dif analytics received {numbers} in the last hour."),
+        format!("See them at {dashboard_url}"),
+        "If you have not claimed the project yet, sign in there to claim it.".into(),
+    ]
 }
 
 fn check(
@@ -544,6 +575,39 @@ mod tests {
         )
         .unwrap();
         assert_eq!(get_count(&server), 2);
+    }
+
+    #[test]
+    fn claim_lines_give_the_first_numbers_and_the_dashboard() {
+        let url = "https://cloud.dif.sh/acme";
+        assert_eq!(
+            claim_lines(Env::Live, &serde_json::from_str(THREE).unwrap(), url),
+            [
+                "dif analytics received 2 page views in the last hour.",
+                "See them at https://cloud.dif.sh/acme",
+                "If you have not claimed the project yet, sign in there to claim it.",
+            ]
+        );
+        let one = json!({"status":"seen","accepted_last_hour":1,"pageviews_last_hour":0});
+        assert_eq!(
+            claim_lines(Env::Live, &one, url)[0],
+            "dif analytics received 1 event in the last hour."
+        );
+    }
+
+    #[test]
+    fn claim_lines_are_empty_until_events_arrive() {
+        let unknown =
+            json!({"status":"unknown_key","accepted_last_hour":null,"pageviews_last_hour":null});
+        for v in [serde_json::from_str(ZERO).unwrap(), unknown] {
+            assert!(claim_lines(Env::Live, &v, "https://cloud.dif.sh/acme").is_empty());
+        }
+    }
+
+    #[test]
+    fn claim_lines_are_empty_for_the_test_key() {
+        let v = serde_json::from_str(THREE).unwrap();
+        assert!(claim_lines(Env::Test, &v, "https://cloud.dif.sh/acme").is_empty());
     }
 
     #[test]

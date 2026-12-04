@@ -17,6 +17,7 @@ use crate::{
     diag::Diagnostic,
     parse::{self, ParseError, ParsedExperiment, ParsedSurface},
     paths,
+    spec::Status,
     tracking_plan::{self, TrackingPlan},
 };
 use regex::Regex;
@@ -81,6 +82,19 @@ pub enum WorkspaceError {
 }
 
 impl Workspace {
+    /// Primary and guardrail metrics of draft and active experiments.
+    pub fn live_metrics(&self) -> impl Iterator<Item = (&ParsedExperiment, &String)> {
+        self.active
+            .iter()
+            .filter(|p| matches!(p.spec.status, Status::Draft | Status::Active))
+            .flat_map(|p| {
+                let metrics = &p.spec.metrics;
+                std::iter::once(&metrics.primary)
+                    .chain(metrics.guardrails.iter())
+                    .map(move |name| (p, name))
+            })
+    }
+
     /// Walk up from `start` looking for `dif/config.yaml`, then load
     /// everything underneath. Does not scan call sites — call
     /// [`Workspace::scan_call_sites`] for that.
