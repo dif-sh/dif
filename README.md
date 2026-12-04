@@ -37,7 +37,7 @@
 - [Using the CLI](#using-the-cli)
 - [Working with agents](#working-with-agents)
 - [Analytics](#analytics)
-- [dif.sh Cloud](#difsh-cloud)
+- [dif analytics](#dif-analytics)
 - [Development](#development)
 - [License](#license)
 
@@ -75,7 +75,7 @@ Then, in your repo:
 
 ```sh
 dif init                                # scaffold dif/, config, agent files
-dif connect --key dif_pk_live_...       # connect to dif.sh Cloud (optional)
+dif connect --key dif_pk_live_...       # connect to dif analytics (optional)
 dif new home-hero-cta --surface home    # draft an experiment file
 # open dif/experiments/active/home-hero-cta.md and set `status: active`
 dif validate                            # check everything
@@ -91,9 +91,9 @@ agent run the commands:
 | `dif-generate-surfaces` | *"Set up dif surfaces for this app"* | Reads your routes and pages, proposes the surface set, writes the files |
 | `dif-setup-analytics` | *"Set up dif analytics"* | Installs page views, plans and adds events, checks they arrive in dif analytics |
 | `dif-author-experiment` | *"Add a flag for the new checkout, mobile only"* | Drafts the frontmatter, picks weights, runs `dif validate` |
-| `dif-conclude-experiment` | *"Conclude checkout-cta-v2"* | Gets the result from dif.sh Cloud, writes the decision from its numbers, archives the file, logs the learning |
-| `dif-triage-experiments` | *"Triage my experiments"* | Reads the dif.sh Cloud overview, then ramps, turns off or concludes each experiment that needs action, one PR each |
-| `dif-connect-cloud` | *"Connect this repo to dif Cloud"* | Signs the CLI in with a browser code, links or creates the dif.sh Cloud project, writes its key, runs `dif build` |
+| `dif-conclude-experiment` | *"Conclude checkout-cta-v2"* | Gets the result from dif analytics, writes the decision from its numbers, archives the file, logs the learning |
+| `dif-triage-experiments` | *"Triage my experiments"* | Reads the dif analytics overview, then ramps, turns off or concludes each experiment that needs action, one PR each |
+| `dif-connect-cloud` | *"Connect this repo to dif analytics"* | Signs the CLI in with a browser code, links or creates the dif analytics project, writes its key, runs `dif build` |
 
 `dif new` drafts the file with your git email as owner. Open it, write the
 hypothesis, set `status: active`, and run `dif build`. Then install the
@@ -134,7 +134,7 @@ Full documentation lives at [www.dif.sh/docs](https://www.dif.sh/docs).
 | Command | What it does |
 | --- | --- |
 | `dif init` | Scaffold the dif.sh convention in the current directory. |
-| `dif connect` | Connect the workspace to dif.sh Cloud with a publishable key. |
+| `dif connect` | Connect the workspace to dif analytics with a publishable key. |
 | `dif new` | Draft a new experiment, informed by the surface's prior learnings. |
 | `dif validate` | Check the workspace: schema, owners, surface refs, exclusion graph. |
 | `dif build` | Compile active experiments into a typed TS client + context.json. |
@@ -274,7 +274,7 @@ the same failed idea does not get rebuilt by someone new in two years.
 `.cursor/rules/dif.mdc`, and installs the dif skills into `.claude/skills/` and
 `.agents/skills/` (Codex, Cursor and Copilot read the second one). The files
 lead with dif analytics: adding it, then reading results. Flags and experiments
-follow: authoring, concluding, triaging from dif.sh Cloud results, and
+follow: authoring, concluding, triaging from dif analytics results, and
 generating surfaces. `dif build` writes
 `dif/context.json`: every active experiment, plus the most recent learning on
 each surface. Re-running `dif init` is safe: when the files dif owns already
@@ -303,7 +303,7 @@ supports, without running `dif init` first:
 npx skills add dif-sh/dif
 ```
 
-The conclude and triage skills read results from dif.sh Cloud, through its
+The conclude and triage skills read results from dif analytics, through its
 MCP server at `https://cloud.dif.sh/mcp` (set up with a read token) or a read
 token in the `DIF_TOKEN` environment variable. The `dif` CLI itself makes no network calls. See
 [MCP and API](https://dif.sh/docs/mcp/).
@@ -316,12 +316,12 @@ gate the code path, and run `dif validate` to check its own work.
 ## Analytics
 
 You can run dif with no analytics at all. Assignment is local, so flags and
-ramps work with nothing configured. Cloud mode is opt-in too: without a
-publishable key, dif records nothing to Cloud until you run `dif connect`.
+ramps work with nothing configured. Hosted mode is opt-in too: without a
+publishable key, dif records nothing to dif analytics until you run `dif connect`.
 The SDK logs one console warning that exposures and `track()` will be dropped,
 and flags still evaluate.
 
-When you want more analysis, connect to dif.sh Cloud. Copy the command from
+When you want more analysis, connect to dif analytics. Copy the command from
 cloud onboarding and run it in your repo:
 
 ```sh
@@ -355,9 +355,9 @@ dif.track("completed_checkout");
 dif.track("revenue", { value: 49 });
 ```
 
-## dif.sh Cloud
+## dif analytics
 
-Cloud handles event ingest, metrics, and statistical analysis. It runs hosted
+dif analytics handles event ingest, metrics, and statistical analysis. It runs hosted
 at [cloud.dif.sh](https://cloud.dif.sh). Nothing in the core requires it — the
 files in your repo stay the source of truth.
 
