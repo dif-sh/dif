@@ -37,6 +37,7 @@ ureq        = { version = "3", default-features = false, features = ["rustls"] }
 
 # Internal crate refs
 dif-core    = { path = "crates/dif-core", version = "0.12.0" }
+dif-stats   = { path = "crates/dif-stats", version = "0.1.0" }
 
 # Dev-only
 tempfile    = "3"

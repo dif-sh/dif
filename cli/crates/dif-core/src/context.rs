@@ -145,6 +145,7 @@ mod tests {
             exposure: None,
             project_type: None,
             features: None,
+            data_source: None,
             build: BuildConfig::default(),
         }
     }
