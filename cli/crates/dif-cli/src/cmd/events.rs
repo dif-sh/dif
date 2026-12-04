@@ -171,7 +171,7 @@ mod tests {
                     name: n.to_string(),
                     kind: EventKind::Product,
                     location: None,
-                    props: vec![],
+                    props: None,
                 })
                 .collect(),
         }

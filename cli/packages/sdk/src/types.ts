@@ -177,6 +177,25 @@ export interface TrackProps {
   props?: Record<string, unknown>;
 }
 
+/**
+ * Events from `dif/tracking-plan.yaml`, name to props.
+ * `dif build` fills it in `dif/generated/events.ts`.
+ */
+export interface TrackedEvents {}
+
+/** A planned event name, or any string when there is no plan. */
+export type TrackedEventName = [keyof TrackedEvents] extends [never]
+  ? string
+  : keyof TrackedEvents & string;
+
+/** Checks literal names only. A `string` value is not checked. */
+export type TrackName<N extends string> = string extends N ? N : TrackedEventName;
+
+/** {@link TrackProps} with `props` typed from the plan. */
+export type TrackOptions<N extends string> = N extends keyof TrackedEvents
+  ? Omit<TrackProps, "props"> & { props?: TrackedEvents[N] }
+  : TrackProps;
+
 /** Metric event shape sent to the cloud's `/v1/track` endpoint. */
 export interface MetricEvent {
   /** A lowercase UUIDv7. The collector stores a re-sent event once. */

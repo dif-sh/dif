@@ -22,6 +22,7 @@ use crate::{
     parse::ParsedExperiment,
     paths,
     spec::{Audience, Experiment, Status, Variant},
+    tracking_plan::{PropType, Props, TrackingPlan},
     workspace::Workspace,
     VERSION,
 };
@@ -173,6 +174,51 @@ pub fn render_events(workspace: &Workspace, out_dir: &Path) -> String {
             ));
         }
     }
+    if let Some(plan) = workspace.tracking_plan.as_ref() {
+        out.push_str(&render_tracked_events(plan, workspace));
+    }
+    out
+}
+
+/// Augments the SDK so `dif.track()` accepts only planned events.
+fn render_tracked_events(plan: &TrackingPlan, workspace: &Workspace) -> String {
+    let mut out = String::from("\ndeclare module \"@dif.sh/sdk\" {\n  interface TrackedEvents {\n");
+    for event in &plan.events {
+        let props = match &event.props {
+            Some(props) if props.is_empty() => "Record<string, never>".to_string(),
+            Some(Props::Typed(map)) => {
+                let fields: Vec<String> = map
+                    .iter()
+                    .map(|(n, ty)| {
+                        let ty = match ty {
+                            PropType::String => "string",
+                            PropType::Number => "number",
+                            PropType::Boolean => "boolean",
+                        };
+                        format!("\"{}\"?: {ty}", js_escape(n))
+                    })
+                    .collect();
+                format!("{{ {} }}", fields.join("; "))
+            }
+            Some(Props::Names(_)) | None => "Record<string, unknown>".to_string(),
+        };
+        out.push_str(&format!("    \"{}\": {props};\n", js_escape(&event.name)));
+    }
+    // W006 allows live metrics that the plan cannot hold.
+    let mut unplanned: Vec<&String> = workspace
+        .live_metrics()
+        .map(|(_, name)| name)
+        .filter(|name| !plan.contains(name))
+        .collect();
+    unplanned.sort();
+    unplanned.dedup();
+    for name in unplanned {
+        out.push_str(&format!(
+            "    \"{}\": Record<string, unknown>;\n",
+            js_escape(name)
+        ));
+    }
+    out.push_str("  }\n}\n");
     out
 }
 
@@ -932,6 +978,39 @@ created: 2026-01-01",
         assert!(!rendered.contains("import page"));
         assert!(!rendered.contains("ingestUrl"));
         assert!(rendered.contains("{ mode: \"custom\", exposure, track } as const"));
+    }
+
+    #[test]
+    fn events_declare_tracked_events_from_the_plan() {
+        let root = PathBuf::from("/tmp/dif-test-ws-none");
+        let exp = parse_active(SIMPLE_EXP, "checkout-cta-v2");
+        let mut ws = ws_with(vec![exp], vec![], root.clone());
+        assert!(!render_events(&ws, &root.join("dif/generated")).contains("declare module"));
+
+        ws.tracking_plan = Some(
+            serde_yaml::from_str(
+                "events:
+  - {name: signup, kind: product, props: {plan: string, seats: number, trial: boolean}}
+  - {name: cta_click, kind: marketing, props: [source]}
+  - {name: logout, kind: product, props: []}
+  - {name: \"page \\\"x\\\"\", kind: marketing}
+",
+            )
+            .unwrap(),
+        );
+        let rendered = render_events(&ws, &root.join("dif/generated"));
+        assert!(rendered.ends_with(
+            "\ndeclare module \"@dif.sh/sdk\" {
+  interface TrackedEvents {
+    \"signup\": { \"plan\"?: string; \"seats\"?: number; \"trial\"?: boolean };
+    \"cta_click\": Record<string, unknown>;
+    \"logout\": Record<string, never>;
+    \"page \\\"x\\\"\": Record<string, unknown>;
+    \"m\": Record<string, unknown>;
+  }
+}
+"
+        ));
     }
 
     #[test]
