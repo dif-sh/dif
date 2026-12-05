@@ -39,7 +39,7 @@ pub struct Args {
     pub skip_learning: bool,
 
     /// Write a results snapshot read from the data source.
-    #[arg(long, conflicts_with = "results_file")]
+    #[arg(long)]
     pub results: bool,
 
     /// Write a results snapshot from a `dif results --json` file. `-` is stdin.
@@ -49,6 +49,10 @@ pub struct Args {
 
 /// Entrypoint.
 pub fn run(args: Args, json: bool) -> Result<ExitCode, CmdError> {
+    if args.results && args.results_file.is_some() {
+        let msg = "--results and --results-file cannot be used together";
+        return Ok(Failure::new("usage", 2, msg).report(json));
+    }
     let cwd = std::env::current_dir()?;
     let workspace = Workspace::load(&cwd)?;
 
