@@ -107,6 +107,15 @@ pub struct Assessment {
     pub primary: PrimarySummary,
 }
 
+/// How long after first exposure a metric counts events.
+#[derive(Clone, Copy, Debug)]
+pub enum EventWindow<'a> {
+    /// 24 hours for each metric.
+    OneDay,
+    /// Days for each metric of the analysis. None has no limit.
+    PerMetric(&'a [Option<u32>]),
+}
+
 #[derive(Clone, Copy, Debug)]
 pub struct VerdictInput<'a> {
     pub experiment_id: &'a str,
@@ -121,6 +130,8 @@ pub struct VerdictInput<'a> {
     pub days_without_exposure: Option<u32>,
     /// Day of the last weight change, or today: YYYY-MM-DD.
     pub weights_day: &'a str,
+    pub event_window: EventWindow<'a>,
+    pub concluded: bool,
 }
 
 // Number.toFixed of the TypeScript this replaces: ties go up.
@@ -331,7 +342,25 @@ pub fn assess(input: &VerdictInput) -> Option<Assessment> {
     let progress = build_progress(input);
     let days = input.window_days;
 
-    let mut caveats = vec!["Conversions count events within 24h of first exposure.".to_owned()];
+    let mut caveats = match input.event_window {
+        EventWindow::OneDay => {
+            vec!["Conversions count events within 24h of first exposure.".to_owned()]
+        }
+        EventWindow::PerMetric(days) => a
+            .metrics
+            .iter()
+            .zip(days)
+            .filter_map(|(m, d)| {
+                let unit = if *d == Some(1) { "day" } else { "days" };
+                d.map(|d| {
+                    format!(
+                        "{} counts events within {d} {unit} of first exposure.",
+                        m.metric
+                    )
+                })
+            })
+            .collect(),
+    };
     if primary.direction_assumed {
         caveats
             .push("Primary metric direction assumed \"increase\". Set it in Metrics.".to_owned());
@@ -353,6 +382,18 @@ pub fn assess(input: &VerdictInput) -> Option<Assessment> {
                 let fixed = "Fixed-horizon test. Calls before the sample target are not made.";
                 caveats.push(fixed.to_owned());
             }
+            let (next_action, draft) = if input.concluded {
+                let next = NextAction {
+                    kind: NextActionKind::Wait,
+                    summary: "Already concluded. No action is needed.".to_owned(),
+                    weights: None,
+                    command: None,
+                    file: None,
+                };
+                (next, None)
+            } else {
+                (next_action, draft)
+            };
             Some(Assessment {
                 verdict,
                 kind,
@@ -374,7 +415,7 @@ pub fn assess(input: &VerdictInput) -> Option<Assessment> {
     };
     let conclude = |draft: &str, summary: &str| NextAction {
         command: Some(format!(
-            "dif conclude {} --decision {}",
+            "dif conclude {} --results --decision {}",
             shell_word(id),
             shell_quote(draft)
         )),

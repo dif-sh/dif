@@ -3,7 +3,7 @@
 use chrono::{DateTime, Utc};
 use dif_core::analytics::{Direction, Metric, MetricKind};
 use dif_core::Variant;
-use dif_stats::{analyze, assess, Arm, Moments, Role, Status, Values, VerdictInput};
+use dif_stats::{analyze, assess, Arm, EventWindow, Moments, Role, Status, Values, VerdictInput};
 use serde_json::{json, Map, Value};
 
 pub const PROTOCOL: &str = "dif-connector/1";
@@ -180,6 +180,7 @@ pub fn body(
     answer: &Answer,
     days: u32,
     today: &str,
+    concluded: bool,
 ) -> Value {
     let arms: Vec<Arm> = variants
         .iter()
@@ -244,6 +245,10 @@ pub fn body(
         .iter()
         .map(|&u| u as f64 / days.max(1) as f64)
         .collect();
+    let windows: Vec<Option<u32>> = metrics
+        .iter()
+        .map(|m| m.window_days.and_then(|d| u32::try_from(d).ok()))
+        .collect();
     let assessment = assess(&VerdictInput {
         experiment_id: id,
         arms: &arms,
@@ -252,6 +257,8 @@ pub fn body(
         window_days: days,
         days_without_exposure: answer.users.iter().all(|&u| u == 0).then_some(days),
         weights_day: today,
+        event_window: EventWindow::PerMetric(&windows),
+        concluded,
     })
     .expect("an experiment has a primary metric and a control");
 
@@ -494,7 +501,7 @@ mod tests {
     fn body_has_the_contract_fields() {
         let (c, r) = (conversion(), refund_rate());
         let a = parse(&response()).unwrap();
-        let out = body("exp", &variants(), &[&c, &r], &a, 14, "2026-12-04");
+        let out = body("exp", &variants(), &[&c, &r], &a, 14, "2026-12-04", false);
         assert_eq!(out["control"], "control");
         assert_eq!(
             out["arms"][1],
@@ -526,6 +533,10 @@ mod tests {
         assert_eq!(guard["arms"][1]["value"], 0.02);
         assert!(out["verdict"].is_string());
         assert!(out["next_action"]["summary"].is_string());
+        assert_eq!(
+            out["caveats"],
+            json!(["checkout counts events within 7 days of first exposure."])
+        );
     }
 
     #[test]
@@ -544,7 +555,7 @@ mod tests {
                 2
             ]],
         };
-        let out = body("exp", &variants(), &[&c], &a, 3, "2026-12-04");
+        let out = body("exp", &variants(), &[&c], &a, 3, "2026-12-04", false);
         assert!(out["srm"]["p_value"].is_null());
         assert_eq!(out["metrics"][0]["status"], "insufficient_data");
         assert!(out["metrics"][0]["arms"][1]["lift"].is_null());

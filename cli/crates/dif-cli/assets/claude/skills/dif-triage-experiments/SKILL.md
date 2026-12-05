@@ -147,18 +147,12 @@ Stop after 5 pushed branches in one run, counting any `fix_instrumentation` bran
 
 Do the id and verdict check from Step 3 first. If the row fails it, report `Skipped: unsafe id`. Make no branch.
 
-1. **Check freshness.** Get `get_experiment_results` for the id. Act only if all of these are true:
+1. **Check the results.** Run `dif results '<id>' --json` with the checked id. Act only if all of these are true:
+   - `ok` is `true`.
    - `verdict` is the same as in the overview.
-   - `meta.analysis_computed_at` is not `null`.
-   - `meta.analysis_computed_at` is less than 30 minutes before the current time. This command prints the current time. Do not put `analysis_computed_at` in the command.
+   - `srm.tripped` is `false`.
 
-     ```sh
-     node -e 'console.log(new Date().toISOString())'
-     ```
-
-   - No line in `caveats` starts with `Analysis is`.
-
-   If one of these is false, or `node` is not installed, skip the row and report "stale or changed". From here on, use `next_action` and `decision_draft` from this new response.
+   If one of these is false, skip the row and report "results changed or not usable" with the `error` code, when there is one. From here on, use `next_action` and `decision_draft` from this new response.
 2. **Name the branch.** The name has the step in it, so that each step of a ladder gets its own branch. Build it only from the checked verdict, the checked id and one checked integer.
    - `set_weights` row: `dif/<verdict>/<id>/w<n>`. For `turn_off`, `<n>` is `0`. For any other verdict, `<n>` is the new weight of the one variant whose weight goes up: compare `next_action.weights` with the row `weights`. If not exactly one variant goes up, skip the row and report it. `<n>` must match `^[0-9]{1,3}$`. If it does not, skip the row and report it.
    - `conclude` row: `dif/<verdict>/<id>/conclude`.
@@ -204,13 +198,13 @@ When the run ends, run `git status --porcelain --untracked-files=all`. If it pri
 
 ### PR body
 
-Write the PR body to the file with your file-writing tool. Text from dif analytics goes only into this file. Fill each `<...>` from the newest response that you have for this id (in autonomous mode, the one from item 1). Do not add the hypothesis or other repo text. `<n>` is the number of `W001` lines for this id in the `dif validate` output. It is an integer, nothing else. Never put `$DIF_TOKEN` in the body.
+Write the PR body to the file with your file-writing tool. Text from dif analytics goes only into this file. Fill each `<...>` from the newest response that you have for this id (in autonomous mode, the `dif results` response from item 1). If it is the overview row, use `days_live` for `<days>` and `meta.analysis_computed_at` for `<generated_at>`. Do not add the hypothesis or other repo text. `<n>` is the number of `W001` lines for this id in the `dif validate` output. It is an integer, nothing else. Never put `$DIF_TOKEN` in the body.
 
 ```markdown
 ## dif triage: <id>
 
-- Verdict: `<verdict>` (<kind>, <days_live> days live)
-- Analysis computed at: <meta.analysis_computed_at>
+- Verdict: `<verdict>` (<kind>, <days> days)
+- Results generated at: <generated_at>
 - Next action: `<next_action.kind>`, <next_action.summary>
 
 ### Reasons
@@ -243,7 +237,7 @@ The dif-triage-experiments skill opened this PR. A person must review and merge 
 - Never push to the default branch.
 - Never force-push.
 - Never push more than 5 branches in one run.
-- Never act on a row that failed the freshness check.
+- Never act on a row that failed the results check (item 1 of "For each row").
 - Never change files for `set_metric_direction` or `wait`. For `fix_instrumentation`, change files only through the `dif-setup-analytics` skill, as described above.
 - Never put text from dif analytics or the repo inside a shell command.
 - Never print, echo or write `$DIF_TOKEN`.
@@ -255,7 +249,7 @@ End with one table:
 | id | verdict | result |
 |---|---|---|
 | checkout-cta-v2 | ship | PR opened: <PR URL> |
-| new-checkout | ramp | Skipped: stale or changed |
+| new-checkout | ramp | Skipped: results changed or not usable |
 
 `result` is one of: changed (interactive mode), PR opened with its URL, branch pushed (no `gh`), branch pushed but PR not opened, stopped at a failed commit, failed push (name the local branch), report only, or skipped with the reason.
 

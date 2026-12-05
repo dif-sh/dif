@@ -421,6 +421,9 @@ fn experiments() {
             &format!("{name}: analysis"),
         );
         let daily_rate: Vec<f64> = cases(&input["daily_rate"]).iter().map(f).collect();
+        let windows: Option<Vec<Option<u32>>> = input["metric_window_days"]
+            .as_array()
+            .map(|w| w.iter().map(|d| d.as_u64().map(|d| d as u32)).collect());
         let assessment = assess(&VerdictInput {
             experiment_id: input["experiment_id"].as_str().unwrap(),
             arms: &arms,
@@ -429,6 +432,10 @@ fn experiments() {
             window_days: input["window_days"].as_u64().unwrap() as u32,
             days_without_exposure: input["days_without_exposure"].as_u64().map(|d| d as u32),
             weights_day: input["weights_day"].as_str().unwrap(),
+            event_window: windows
+                .as_deref()
+                .map_or(EventWindow::OneDay, EventWindow::PerMetric),
+            concluded: input["concluded"].as_bool().unwrap_or(false),
         })
         .unwrap();
         same(

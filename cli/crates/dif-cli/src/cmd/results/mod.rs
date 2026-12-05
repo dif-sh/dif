@@ -277,6 +277,7 @@ fn local(
         &answer,
         range.days(),
         &now.format("%Y-%m-%d").to_string(),
+        spec.concluded.is_some(),
     );
     out["experiment"] = json!(spec.id);
     out["source"] = json!({

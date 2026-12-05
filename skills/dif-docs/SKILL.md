@@ -71,10 +71,10 @@ const checkout = dif("new-checkout", {
 - Events (cloud vs custom delivery): https://dif.sh/docs/events.md
 - Site analytics (script tag, data-* attributes, window.dif, install check): https://dif.sh/docs/analytics.md
 - Validation codes (E001–E013, W001–W006): https://dif.sh/docs/troubleshooting.md
-- dif cloud MCP server and read API (tools, REST endpoints, read tokens, verdicts): https://dif.sh/docs/mcp.md
+- dif analytics MCP server and read API (tools, REST endpoints, read tokens, verdicts): https://dif.sh/docs/mcp.md
 - Full index: https://dif.sh/llms.txt
 - Source: https://github.com/dif-sh/dif
 
 ## Workflow skills
 
-Install the workflow skills with `npx skills add dif-sh/dif`: `dif-author-experiment` (draft and validate a flag or experiment), `dif-conclude-experiment` (get the result from dif cloud, check the verdict, record the decision and archive), `dif-triage-experiments` (review every active experiment in the dif cloud overview, then ramp, turn off or conclude the ones that need action, with one PR each in autonomous mode), `dif-generate-surfaces` (propose `dif/surfaces/` from the app's routes), `dif-setup-analytics` (install site analytics or SDK page views, plan and add marketing and product events, check with `dif site check` and `dif events` that they arrive). `dif init` also writes them into `.claude/skills/`. The conclude and triage skills read dif cloud through its MCP server at `https://cloud.dif.sh/mcp` (set up with a read token) or a read token in `DIF_TOKEN`. Setup: https://dif.sh/docs/mcp.md
+Install the workflow skills with `npx skills add dif-sh/dif`: `dif-author-experiment` (draft and validate a flag or experiment), `dif-conclude-experiment` (get the result with `dif results`, check the verdict, record the decision and archive), `dif-record-observation` (write a dated note about the data to `dif/observations/`), `dif-triage-experiments` (review every active experiment in the dif analytics overview, then ramp, turn off or conclude the ones that need action, with one PR each in autonomous mode), `dif-generate-surfaces` (propose `dif/surfaces/` from the app's routes), `dif-setup-analytics` (install site analytics or SDK page views, plan and add marketing and product events, check with `dif site check` and `dif events` that they arrive). `dif init` also writes them into `.claude/skills/`. The triage skill reads dif analytics through its MCP server at `https://cloud.dif.sh/mcp` (set up with a read token) or a read token in `DIF_TOKEN`. Setup: https://dif.sh/docs/mcp.md

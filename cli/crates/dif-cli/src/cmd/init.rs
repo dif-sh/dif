@@ -1148,6 +1148,8 @@ pub(crate) const SKILL_CONNECT_CLOUD: &str =
     include_str!("../../assets/claude/skills/dif-connect-cloud/SKILL.md");
 pub(crate) const SKILL_GENERATE_SURFACES: &str =
     include_str!("../../assets/claude/skills/dif-generate-surfaces/SKILL.md");
+pub(crate) const SKILL_RECORD_OBSERVATION: &str =
+    include_str!("../../assets/claude/skills/dif-record-observation/SKILL.md");
 pub(crate) const SKILL_SETUP_ANALYTICS: &str =
     include_str!("../../assets/claude/skills/dif-setup-analytics/SKILL.md");
 pub(crate) const SKILL_SETUP_ANALYTICS_INSTALL: &str =
@@ -1174,6 +1176,7 @@ pub(crate) const CLAUDE_FILE_PATHS: &[&str] = &[
     ".claude/skills/dif-conclude-experiment/references/cloud-api.md",
     ".claude/skills/dif-connect-cloud/SKILL.md",
     ".claude/skills/dif-generate-surfaces/SKILL.md",
+    ".claude/skills/dif-record-observation/SKILL.md",
     ".claude/skills/dif-setup-analytics/SKILL.md",
     ".claude/skills/dif-setup-analytics/references/install-paths.md",
     ".claude/skills/dif-setup-analytics/references/event-naming.md",
@@ -1185,7 +1188,8 @@ pub(crate) const CLAUDE_FILE_PATHS: &[&str] = &[
 /// Success line text for the Claude Code skills.
 const CLAUDE_SKILLS_LINE: &str = concat!(
     "wrote .claude/skills/ (dif-author-experiment, dif-conclude-experiment, ",
-    "dif-connect-cloud, dif-generate-surfaces, dif-setup-analytics, ",
+    "dif-connect-cloud, dif-generate-surfaces, dif-record-observation, ",
+    "dif-setup-analytics, ",
     "dif-triage-experiments)"
 );
 
@@ -1365,6 +1369,7 @@ fn agent_skill_files(cwd: &Path, skills_dir: &str) -> Vec<(PathBuf, String)> {
     let conclude = skill("dif-conclude-experiment");
     let connect = skill("dif-connect-cloud");
     let generate = skill("dif-generate-surfaces");
+    let record = skill("dif-record-observation");
     let setup = skill("dif-setup-analytics");
     let triage = skill("dif-triage-experiments");
 
@@ -1391,6 +1396,10 @@ fn agent_skill_files(cwd: &Path, skills_dir: &str) -> Vec<(PathBuf, String)> {
         (
             generate.join("SKILL.md"),
             SKILL_GENERATE_SURFACES.to_string(),
+        ),
+        (
+            record.join("SKILL.md"),
+            SKILL_RECORD_OBSERVATION.to_string(),
         ),
         (setup.join("SKILL.md"), SKILL_SETUP_ANALYTICS.to_string()),
         (
@@ -2314,6 +2323,7 @@ mod tests {
             ("dif-conclude-experiment", SKILL_CONCLUDE),
             ("dif-connect-cloud", SKILL_CONNECT_CLOUD),
             ("dif-generate-surfaces", SKILL_GENERATE_SURFACES),
+            ("dif-record-observation", SKILL_RECORD_OBSERVATION),
             ("dif-setup-analytics", SKILL_SETUP_ANALYTICS),
             ("dif-triage-experiments", SKILL_TRIAGE),
         ] {
