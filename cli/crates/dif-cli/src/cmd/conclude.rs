@@ -11,11 +11,14 @@
 //!
 //! Output matches the design's `dif conclude` mockup.
 
+use super::results;
 use super::CmdError;
+use crate::cloud::{CloudEnv, Failure};
 use chrono::{NaiveDate, Utc};
 use clap::Args as ClapArgs;
 use console::style;
 use dif_core::{parse, paths, Workspace};
+use serde_json::{json, Value};
 use std::io::IsTerminal;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -34,6 +37,14 @@ pub struct Args {
     /// hatch; rare.
     #[arg(long)]
     pub skip_learning: bool,
+
+    /// Write a results snapshot read from the data source.
+    #[arg(long, conflicts_with = "results_file")]
+    pub results: bool,
+
+    /// Write a results snapshot from a `dif results --json` file. `-` is stdin.
+    #[arg(long, value_name = "PATH")]
+    pub results_file: Option<String>,
 }
 
 /// Entrypoint.
@@ -56,6 +67,12 @@ pub fn run(args: Args, json: bool) -> Result<ExitCode, CmdError> {
         .ok_or(CmdError::Other(
             "surface for this experiment not found under dif/surfaces/",
         ))?;
+
+    let results = match read_results(&args, &workspace) {
+        Ok(r) => r,
+        Err(f) => return Ok(f.report(json)),
+    };
+    let snapshot = results.as_ref().map(snapshot);
 
     // 2. Get decision text. --decision wins; otherwise $EDITOR; non-empty required.
     // Agents and CI never have a terminal attached, so opening $EDITOR there
@@ -91,7 +108,7 @@ pub fn run(args: Args, json: bool) -> Result<ExitCode, CmdError> {
     }
 
     // 4. Compute new contents — all in memory before touching disk.
-    let new_experiment = build_experiment_content(parsed, &decision, today);
+    let new_experiment = build_experiment_content(parsed, &decision, today, snapshot.as_deref());
     let new_surface = if args.skip_learning {
         None
     } else {
@@ -119,6 +136,7 @@ pub fn run(args: Args, json: bool) -> Result<ExitCode, CmdError> {
             "moved_to": concluded_rel.display().to_string(),
             "decision_drafted": true,
             "surface_appended": new_surface.is_some(),
+            "results_written": snapshot.is_some(),
             "summary": first_line(&decision),
         });
         println!("{}", serde_json::to_string_pretty(&payload).unwrap());
@@ -126,6 +144,9 @@ pub fn run(args: Args, json: bool) -> Result<ExitCode, CmdError> {
         let arrow = style("→").dim();
         println!("{arrow} moved {}", concluded_rel.display());
         println!("{arrow} drafted {} block", style("## Decision").bold());
+        if snapshot.is_some() {
+            println!("{arrow} wrote the results snapshot");
+        }
         if new_surface.is_some() {
             println!("{arrow} appended to {}", surface_rel.display());
             println!(
@@ -189,15 +210,133 @@ fn commit(
     Ok(())
 }
 
+// -- results snapshot ---------------------------------------------------------
+
+fn read_results(args: &Args, ws: &Workspace) -> Result<Option<Value>, Failure> {
+    let unreadable = |e: String| Failure::new("usage", 2, format!("--results-file: {e}"));
+    let raw = if args.results {
+        let query = results::Query {
+            experiment: &args.id,
+            from: None,
+            to: None,
+            project: None,
+        };
+        results::fetch(ws, &query, &CloudEnv::from_process(), results::db_token())?
+    } else if let Some(path) = &args.results_file {
+        let text = if path == "-" {
+            std::io::read_to_string(std::io::stdin())
+        } else {
+            std::fs::read_to_string(path)
+        }
+        .map_err(|e| unreadable(e.to_string()))?;
+        serde_json::from_str(&text).map_err(|e| unreadable(e.to_string()))?
+    } else {
+        return Ok(None);
+    };
+    let checked = check_results(raw, &args.id)?;
+    if let Some(metric) = uncommitted_metric(&checked, results::in_repo(&ws.root)) {
+        return Err(Failure::new(
+            "metric_definition_uncommitted",
+            2,
+            format!("dif/metrics/{metric}.yaml is not committed as used; commit it (and push it for hosted), then try again"),
+        )
+        .with("metric", json!(metric)));
+    }
+    Ok(Some(checked))
+}
+
+fn check_results(v: Value, id: &str) -> Result<Value, Failure> {
+    if v["ok"] != true {
+        return Err(Failure::new(
+            "usage",
+            2,
+            "--results-file is not a dif results --json object",
+        ));
+    }
+    if v["experiment"] != id {
+        return Err(Failure::new(
+            "results_mismatch",
+            2,
+            format!("the results are for {}, not {id}", v["experiment"]),
+        ));
+    }
+    Ok(v)
+}
+
+/// The first metric whose numbers may not match a commit.
+fn uncommitted_metric(results: &Value, in_repo: bool) -> Option<String> {
+    results["metrics"]
+        .as_array()?
+        .iter()
+        .find(|m| m["definition_dirty"] == true || (in_repo && m["definition_commit"].is_null()))
+        .map(|m| m["id"].as_str().unwrap_or_default().to_string())
+}
+
+/// The `results:` front matter key of contract section 2.
+fn snapshot(r: &Value) -> String {
+    use serde_yaml::{Mapping, Value as Yaml};
+    fn pick(v: &Value, keys: &[&str]) -> Mapping {
+        keys.iter()
+            .filter_map(|k| {
+                let x = v.get(*k)?;
+                Some(((*k).into(), serde_yaml::to_value(x).ok()?))
+            })
+            .collect()
+    }
+    fn list(v: &Value, f: impl Fn(&Value) -> Mapping) -> Yaml {
+        Yaml::Sequence(
+            v.as_array()
+                .into_iter()
+                .flatten()
+                .map(|x| Yaml::Mapping(f(x)))
+                .collect(),
+        )
+    }
+    let metric = |m: &Value| {
+        let mut out = pick(m, &["id", "role", "kind", "status", "definition_commit"]);
+        let arm = |a: &Value| {
+            pick(
+                a,
+                &["id", "value", "lift", "ci95", "p_value", "significant"],
+            )
+        };
+        out.insert("arms".into(), list(&m["arms"], arm));
+        out
+    };
+    let mut out = Mapping::new();
+    out.insert("version".into(), 1.into());
+    let text = |v: &Value| serde_yaml::to_value(v).unwrap_or(Yaml::Null);
+    out.insert("source".into(), text(&r["source"]["type"]));
+    out.insert("generated_at".into(), text(&r["generated_at"]));
+    out.insert("range".into(), pick(&r["range"], &["start", "end"]).into());
+    out.insert("verdict".into(), text(&r["verdict"]));
+    out.insert(
+        "srm".into(),
+        pick(&r["srm"], &["p_value", "tripped"]).into(),
+    );
+    out.insert(
+        "arms".into(),
+        list(&r["arms"], |a| pick(a, &["id", "users"])),
+    );
+    out.insert("metrics".into(), list(&r["metrics"], metric));
+    let mut root = Mapping::new();
+    root.insert("results".into(), out.into());
+    serde_yaml::to_string(&root).expect("a YAML mapping serializes")
+}
+
 // -- experiment file mutation -------------------------------------------------
 
 fn build_experiment_content(
     parsed: &dif_core::ParsedExperiment,
     decision: &str,
     today: NaiveDate,
+    snapshot: Option<&str>,
 ) -> String {
     let with_status = update_status(&parsed.source);
-    let with_date = update_concluded_date(&with_status, today);
+    let mut with_date = update_concluded_date(&with_status, today);
+    if let Some(block) = snapshot {
+        with_date = insert_into_frontmatter(&with_date, block.trim_end());
+    }
     // `parsed.body_offset` is only valid for `parsed.source` — the two
     // mutations above can grow or shrink the frontmatter (a status word
     // changing length, a whole `concluded:` line being inserted), which
@@ -669,7 +808,7 @@ A surface.
         // with status=concluded and concluded set.
         let parsed = parse::parse_experiment_str(SAMPLE_EXP).expect("parse");
         let today = NaiveDate::from_ymd_opt(2026, 5, 21).unwrap();
-        let new_content = build_experiment_content(&parsed, "Shipped variant_a.", today);
+        let new_content = build_experiment_content(&parsed, "Shipped variant_a.", today, None);
         let reparsed = parse::parse_experiment_str(&new_content).expect("re-parse concluded file");
         assert_eq!(reparsed.spec.status, dif_core::Status::Concluded);
         assert_eq!(reparsed.spec.concluded, Some(today));
@@ -698,7 +837,7 @@ A surface.
         );
         let parsed = parse::parse_experiment_str(&src).expect("parse padded fixture");
         let today = NaiveDate::from_ymd_opt(2026, 5, 21).unwrap();
-        let out = build_experiment_content(&parsed, "Shipped variant_a.", today);
+        let out = build_experiment_content(&parsed, "Shipped variant_a.", today, None);
 
         assert_eq!(
             out.matches("## Decision").count(),
@@ -714,6 +853,104 @@ A surface.
         let body = parse::parse_body(&reparsed.source, reparsed.body_offset);
         let decision = body.decision.expect("decision section");
         assert!(decision.content.contains("Shipped variant_a."));
+    }
+
+    fn results() -> serde_json::Value {
+        serde_json::json!({
+            "ok": true,
+            "experiment": "checkout-cta-v2",
+            "source": { "type": "connector", "url": null, "synced_commit": null },
+            "generated_at": "2026-12-04T09:30:00Z",
+            "range": { "start": "2026-11-01T00:00:00Z", "end": "2026-12-04T09:30:00Z" },
+            "verdict": "ship",
+            "srm": { "p_value": 0.5377, "tripped": false },
+            "arms": [
+                { "id": "control", "weight": 50, "users": 10480 },
+                { "id": "variant_a", "weight": 50, "users": 10391 }
+            ],
+            "metrics": [{
+                "id": "m", "role": "primary", "kind": "conversion", "direction": "increase",
+                "definition_commit": "3f2a9c1d5e7b8a6f4c2d1e0f9a8b7c6d5e4f3a2b",
+                "definition_dirty": false, "status": "analyzed",
+                "arms": [
+                    { "id": "control", "users": 10480, "users_with_value": 524, "value": 0.05 },
+                    { "id": "variant_a", "users": 10391, "users_with_value": 561, "value": 0.054,
+                      "lift": 8.0, "ci95": [1.2, 14.8], "p_value": 0.0207, "significant": true, "harm": false }
+                ]
+            }]
+        })
+    }
+
+    #[test]
+    fn snapshot_has_the_contract_keys_in_order() {
+        let yaml = snapshot(&results());
+        let v: serde_yaml::Value = serde_yaml::from_str(&yaml).unwrap();
+        let r = &v["results"];
+        let keys: Vec<&str> = r
+            .as_mapping()
+            .unwrap()
+            .keys()
+            .map(|k| k.as_str().unwrap())
+            .collect();
+        assert_eq!(
+            keys,
+            [
+                "version",
+                "source",
+                "generated_at",
+                "range",
+                "verdict",
+                "srm",
+                "arms",
+                "metrics"
+            ]
+        );
+        assert_eq!(r["version"], 1);
+        assert_eq!(r["source"], "connector");
+        assert_eq!(r["arms"][1]["users"], 10391);
+        assert!(r["arms"][1].get("weight").is_none());
+        let m = &r["metrics"][0];
+        assert_eq!(
+            m["definition_commit"],
+            "3f2a9c1d5e7b8a6f4c2d1e0f9a8b7c6d5e4f3a2b"
+        );
+        assert!(m.get("definition_dirty").is_none() && m.get("direction").is_none());
+        assert_eq!(m["arms"][0].as_mapping().unwrap().len(), 2);
+        assert_eq!(m["arms"][1]["lift"], 8.0);
+        assert_eq!(m["arms"][1]["ci95"][1], 14.8);
+        assert!(m["arms"][1].get("harm").is_none() && m["arms"][1].get("users").is_none());
+    }
+
+    #[test]
+    fn snapshot_lands_in_the_front_matter() {
+        let parsed = parse::parse_experiment_str(SAMPLE_EXP).expect("parse");
+        let today = NaiveDate::from_ymd_opt(2026, 12, 4).unwrap();
+        let out = build_experiment_content(&parsed, "Shipped.", today, Some(&snapshot(&results())));
+        let reparsed = parse::parse_experiment_str(&out).expect("re-parse");
+        assert_eq!(reparsed.spec.concluded, Some(today));
+        let fm: serde_yaml::Value =
+            serde_yaml::from_str(out.split("---\n").nth(1).unwrap()).unwrap();
+        assert_eq!(fm["results"]["verdict"], "ship");
+    }
+
+    #[test]
+    fn uncommitted_definitions_are_refused() {
+        let mut r = results();
+        assert_eq!(uncommitted_metric(&r, true), None);
+        r["metrics"][0]["definition_commit"] = serde_json::Value::Null;
+        assert_eq!(uncommitted_metric(&r, false), None);
+        assert_eq!(uncommitted_metric(&r, true).as_deref(), Some("m"));
+        r["metrics"][0]["definition_dirty"] = serde_json::json!(true);
+        assert_eq!(uncommitted_metric(&r, false).as_deref(), Some("m"));
+    }
+
+    #[test]
+    fn results_for_another_experiment_are_a_mismatch() {
+        let f = check_results(results(), "other").unwrap_err();
+        assert_eq!((f.code, f.exit), ("results_mismatch", 2));
+        let f = check_results(serde_json::json!({ "ok": false }), "checkout-cta-v2").unwrap_err();
+        assert_eq!((f.code, f.exit), ("usage", 2));
+        assert!(check_results(results(), "checkout-cta-v2").is_ok());
     }
 
     #[test]

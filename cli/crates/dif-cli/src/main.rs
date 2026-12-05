@@ -43,6 +43,8 @@ enum Command {
     Build(cmd::build::Args),
     /// Trace the assignment chain for a user and emit a preview URL.
     Qa(cmd::qa::Args),
+    /// Show an experiment's results from the data source.
+    Results(cmd::results::Args),
     /// Move an experiment to concluded/, draft Decision, append to surface log.
     Conclude(cmd::conclude::Args),
     /// Idempotently scaffold the starter audience resolvers (locale, device_type).
@@ -72,6 +74,7 @@ fn main() -> ExitCode {
         Command::Validate(args) => cmd::validate::run(args, json),
         Command::Build(args) => cmd::build::run(args, json),
         Command::Qa(args) => cmd::qa::run(args, json),
+        Command::Results(args) => cmd::results::run(args, json),
         Command::Conclude(args) => cmd::conclude::run(args, json),
         Command::ScaffoldAudiences(args) => cmd::scaffold_audiences::run(args, json),
     };

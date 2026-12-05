@@ -18,6 +18,7 @@ path = "src/main.rs"
 
 [dependencies]
 dif-core    = { workspace = true }
+dif-stats   = { workspace = true, features = ["serde"] }
 clap        = { workspace = true }
 miette      = { workspace = true }
 console     = { workspace = true }
