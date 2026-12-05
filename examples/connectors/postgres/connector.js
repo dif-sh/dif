@@ -188,6 +188,8 @@ async function main() {
 }
 
 main().catch((err) => {
-  process.stderr.write(`dif-connector-postgres: ${err.message}\n`);
+  // A refused connect is an AggregateError with an empty message.
+  const reason = err.message || err.errors?.map((e) => e.message).join("; ") || String(err);
+  process.stderr.write(`dif-connector-postgres: ${reason}\n`);
   process.exit(err instanceof Unsupported ? 2 : 1);
 });

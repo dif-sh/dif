@@ -56,6 +56,8 @@ Objects cross as JSON text. The vectors in `../dif-stats/tests/vectors` show eac
 
 `assess` takes an optional `metric_window_days`: one entry for each metric of the analysis, in order. An entry is the metric's `window_days`, or `null` for no limit. The caveats then name each window. Without the key, the caveats say that conversions count 24 hours.
 
+`assess` also takes an optional `concluded` (default `false`). When it is `true`, `next_action` is `wait` with no `command`, `file` or `weights`, and `decision_draft` is `null`.
+
 A metric can give `answer` in place of `arms` when a store computed it already:
 
 ```json

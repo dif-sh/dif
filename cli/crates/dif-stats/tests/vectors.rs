@@ -435,6 +435,7 @@ fn experiments() {
             event_window: windows
                 .as_deref()
                 .map_or(EventWindow::OneDay, EventWindow::PerMetric),
+            concluded: input["concluded"].as_bool().unwrap_or(false),
         })
         .unwrap();
         same(

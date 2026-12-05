@@ -131,6 +131,7 @@ pub struct VerdictInput<'a> {
     /// Day of the last weight change, or today: YYYY-MM-DD.
     pub weights_day: &'a str,
     pub event_window: EventWindow<'a>,
+    pub concluded: bool,
 }
 
 // Number.toFixed of the TypeScript this replaces: ties go up.
@@ -381,6 +382,18 @@ pub fn assess(input: &VerdictInput) -> Option<Assessment> {
                 let fixed = "Fixed-horizon test. Calls before the sample target are not made.";
                 caveats.push(fixed.to_owned());
             }
+            let (next_action, draft) = if input.concluded {
+                let next = NextAction {
+                    kind: NextActionKind::Wait,
+                    summary: "Already concluded. No action is needed.".to_owned(),
+                    weights: None,
+                    command: None,
+                    file: None,
+                };
+                (next, None)
+            } else {
+                (next_action, draft)
+            };
             Some(Assessment {
                 verdict,
                 kind,
