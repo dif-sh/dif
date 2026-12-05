@@ -41,6 +41,8 @@ connector protocol are in [docs/analytics-contract.md](docs/analytics-contract.m
 - The `docs/analytics-contract.md` specification. (#86)
 - New skill `dif-record-observation`. It writes an observation file and runs
   `dif validate`. `dif init` installs it. (#92)
+- For the `dif-db` source, `dif results` adds a caveat when dif-db did not count
+  track events older than the tenant horizon. It gives the number of these events. (#99)
 
 ### Changed
 
@@ -65,19 +67,26 @@ connector protocol are in [docs/analytics-contract.md](docs/analytics-contract.m
   the `window_days` of each metric file. (#96)
 - The `next_action.command` from `dif results` now includes `--results`, as the
   contract shows. (#96)
+- For an experiment that is already concluded, `dif results` from the `dif-db` and
+  `connector` sources gave a `conclude` next action. Now `next_action.kind` is
+  `wait`, with no `command` or `file`, and `decision_draft` is `null`. `dif-stats`
+  `VerdictInput` has a new `concluded` field. The WASM `assess` takes an optional
+  `concluded` key, `false` by default. (#98)
+- `dif conclude --results --results-file <path> --json` printed the usage error as
+  text on stderr. Now it prints `{"ok":false,"error":"usage",...}` and exits 2. (#98)
+- The Postgres connector wrote an empty reason on stderr when it could not connect
+  to Postgres. Now it gives the reason of each failed connection. (#98)
 
 ### Known issues
 
-- For an experiment that is already concluded, `dif results` still gives a
-  `conclude` next action and names `dif/experiments/active/<id>.md`.
-- `dif conclude --results --results-file <path> --json` prints no JSON object. It
-  writes the usage error as text on stderr and exits 2.
+- For an experiment that is already concluded, `dif results` from the `hosted`
+  source still gives a `conclude` next action and names
+  `dif/experiments/active/<id>.md`. The `dif-db` and `connector` sources are correct.
 - `dif conclude <id> --json` for an unknown id gives a sentence in `error`, not a
   code such as `experiment_not_found`.
-- The Postgres connector writes an empty reason on stderr when it cannot connect
-  to Postgres.
 - `data_source: dif-db` needs a dif-db that serves `POST /v1/results`. On a
   self-hosted dif-db, a metric with a `filter` or a `sum` over a property needs a
   tenant that stores event properties. A filter on the event's own `currency` field
   matches nothing. Track events older than the tenant horizon (7 days by default)
-  are dropped, so their metrics show 0. Use a connector for these cases.
+  are dropped, so their metrics show 0 (`dif results` gives a caveat, #99). Use a
+  connector for these cases.
