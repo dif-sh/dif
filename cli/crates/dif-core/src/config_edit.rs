@@ -40,7 +40,7 @@ fn events_comment(mode: EventsMode) -> &'static str {
     match mode {
         EventsMode::Cloud => {
             "# How events are delivered. `cloud` posts exposures and dif.track()
-# metrics to dif.sh Cloud. The url is recorded here so the SDK and the cloud
+# metrics to dif analytics. The url is recorded here so the SDK and the cloud
 # agree on where to send them."
         }
         EventsMode::Custom => {

@@ -71,7 +71,7 @@ const checkout = dif("new-checkout", {
 - Events (cloud vs custom delivery): https://dif.sh/docs/events.md
 - Site analytics (script tag, data-* attributes, window.dif, install check): https://dif.sh/docs/analytics.md
 - Validation codes (E001–E013, W001–W006): https://dif.sh/docs/troubleshooting.md
-- dif cloud MCP server and read API (tools, REST endpoints, read tokens, verdicts): https://dif.sh/docs/mcp.md
+- dif analytics MCP server and read API (tools, REST endpoints, read tokens, verdicts): https://dif.sh/docs/mcp.md
 - Full index: https://dif.sh/llms.txt
 - Source: https://github.com/dif-sh/dif
 

@@ -384,7 +384,7 @@ Scope: `events:read`.
 
 ---
 
-## 7. Recipe: the "Connect to dif Cloud" step in skills and the initializer
+## 7. Recipe: the "Connect to dif analytics" step in skills and the initializer
 
 1. `dif auth status --json`. If `logged_in` is true, go to step 4.
 2. `dif auth login --no-wait --json`. Show `verification_uri_complete` and `user_code` to the person.

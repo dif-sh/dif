@@ -28,7 +28,7 @@ pub struct Args {
     #[arg(long, conflicts_with_all = ["org", "project", "create", "name"])]
     pub key: Option<String>,
 
-    /// Cloud base URL. Only needed for self-hosted deployments; defaults to
+    /// dif analytics base URL. Only needed for self-hosted deployments; defaults to
     /// https://cloud.dif.sh.
     #[arg(long)]
     pub url: Option<String>,

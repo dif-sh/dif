@@ -37,7 +37,7 @@
 - [Using the CLI](#using-the-cli)
 - [Working with agents](#working-with-agents)
 - [Analytics](#analytics)
-- [dif.sh Cloud](#difsh-cloud)
+- [dif analytics](#dif-analytics)
 - [Development](#development)
 - [License](#license)
 
@@ -75,7 +75,7 @@ Then, in your repo:
 
 ```sh
 dif init                                # scaffold dif/, config, agent files
-dif connect --key dif_pk_live_...       # connect to dif.sh Cloud (optional)
+dif connect --key dif_pk_live_...       # connect to dif analytics (optional)
 dif new home-hero-cta --surface home    # draft an experiment file
 # open dif/experiments/active/home-hero-cta.md and set `status: active`
 dif validate                            # check everything
@@ -135,7 +135,7 @@ Full documentation lives at [www.dif.sh/docs](https://www.dif.sh/docs).
 | Command | What it does |
 | --- | --- |
 | `dif init` | Scaffold the dif.sh convention in the current directory. |
-| `dif connect` | Connect the workspace to dif.sh Cloud with a publishable key. |
+| `dif connect` | Connect the workspace to dif analytics with a publishable key. |
 | `dif new` | Draft a new experiment, informed by the surface's prior learnings. |
 | `dif validate` | Check the workspace: schema, owners, surface refs, exclusion graph. |
 | `dif build` | Compile active experiments into a typed TS client + context.json. |
@@ -275,7 +275,7 @@ the same failed idea does not get rebuilt by someone new in two years.
 `.cursor/rules/dif.mdc`, and installs the dif skills into `.claude/skills/` and
 `.agents/skills/` (Codex, Cursor and Copilot read the second one). The files
 lead with dif analytics: adding it, then reading results. Flags and experiments
-follow: authoring, concluding, triaging from dif.sh Cloud results, and
+follow: authoring, concluding, triaging from dif analytics results, and
 generating surfaces. `dif build` writes
 `dif/context.json`: every active experiment, plus the most recent learning on
 each surface. Re-running `dif init` is safe: when the files dif owns already
@@ -318,12 +318,12 @@ gate the code path, and run `dif validate` to check its own work.
 ## Analytics
 
 You can run dif with no analytics at all. Assignment is local, so flags and
-ramps work with nothing configured. Cloud mode is opt-in too: without a
-publishable key, dif records nothing to Cloud until you run `dif connect`.
+ramps work with nothing configured. Hosted mode is opt-in too: without a
+publishable key, dif records nothing to dif analytics until you run `dif connect`.
 The SDK logs one console warning that exposures and `track()` will be dropped,
 and flags still evaluate.
 
-When you want more analysis, connect to dif.sh Cloud. Copy the command from
+When you want more analysis, connect to dif analytics. Copy the command from
 cloud onboarding and run it in your repo:
 
 ```sh
@@ -357,9 +357,9 @@ dif.track("completed_checkout");
 dif.track("revenue", { value: 49 });
 ```
 
-## dif.sh Cloud
+## dif analytics
 
-Cloud handles event ingest, metrics, and statistical analysis. It runs hosted
+dif analytics handles event ingest, metrics, and statistical analysis. It runs hosted
 at [cloud.dif.sh](https://cloud.dif.sh). Nothing in the core requires it — the
 files in your repo stay the source of truth.
 
