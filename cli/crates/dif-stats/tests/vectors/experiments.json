@@ -6439,7 +6439,7 @@
       "Guardrails: refund_requested clean."
      ],
      "next_action": {
-      "kind": "conclude",
+      "kind": "wait",
       "summary": "Already concluded. No action is needed."
      },
      "decision_draft": null,

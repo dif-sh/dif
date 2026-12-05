@@ -384,7 +384,7 @@ pub fn assess(input: &VerdictInput) -> Option<Assessment> {
             }
             let (next_action, draft) = if input.concluded {
                 let next = NextAction {
-                    kind: NextActionKind::Conclude,
+                    kind: NextActionKind::Wait,
                     summary: "Already concluded. No action is needed.".to_owned(),
                     weights: None,
                     command: None,
