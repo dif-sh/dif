@@ -25,6 +25,7 @@
 //! - `E019` goal is not valid
 //! - `E020` observation is not valid
 //! - `E021` observation refers to something that does not exist
+//! - `E022` `data_source` in `dif/config.yaml` is not valid
 //! - `W001` orphan ref (call site references no active experiment)
 //! - `W002` orphan audience file (not declared in `audience_attributes`)
 //! - `W003` legacy `exposure:` block (superseded by `events:`)
@@ -59,6 +60,7 @@ pub fn run(workspace: &Workspace) -> Report {
     exclusion_overlap(workspace, &mut report);
     orphan_refs(workspace, &mut report);
     legacy_exposure_block(workspace, &mut report);
+    data_source(workspace, &mut report);
     active_status(workspace, &mut report);
     experiments_disabled(workspace, &mut report);
     duplicate_experiment_ids(workspace, &mut report);
@@ -321,6 +323,20 @@ pub fn legacy_exposure_block(workspace: &Workspace, report: &mut Report) {
             help: Some(
                 "Replace the `exposure:` block with `events:` (`mode: cloud` or `mode: custom`). See https://dif.sh/docs/events/. Defaulting to cloud for now.".to_string(),
             ),
+        });
+    }
+}
+
+/// `data_source` must name a source that `dif results` can read.
+pub fn data_source(workspace: &Workspace, report: &mut Report) {
+    if let Err(message) = workspace.config.data_source() {
+        report.errors.push(Diagnostic {
+            code: "E022".to_string(),
+            message,
+            file: paths::CONFIG_FILE.to_string(),
+            line: 1,
+            column: 1,
+            help: None,
         });
     }
 }
@@ -680,6 +696,7 @@ mod tests {
             exposure: None,
             project_type: None,
             features: None,
+            data_source: None,
             build: BuildConfig::default(),
         }
     }
@@ -1061,6 +1078,20 @@ created: 2026-01-02";
         let report = run(&ws);
         assert!(!report.errors.iter().any(|d| d.code == "E008"));
         assert!(!report.warnings.iter().any(|d| d.code == "W002"));
+    }
+
+    #[test]
+    fn bad_data_source_is_e022() {
+        let mut config = empty_config();
+        config.data_source = Some(serde_yaml::from_str("type: warehouse").unwrap());
+        let ws = make_workspace(
+            vec![parse(VALID_FRONTMATTER, "x")],
+            vec![make_surface("home")],
+            config,
+        );
+        let e = run(&ws);
+        let e = e.errors.iter().find(|d| d.code == "E022").expect("E022");
+        assert!(e.message.contains("warehouse"), "{}", e.message);
     }
 
     #[test]
