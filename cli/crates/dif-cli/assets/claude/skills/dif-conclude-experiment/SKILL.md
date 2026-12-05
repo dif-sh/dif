@@ -26,7 +26,8 @@ Do the steps in order. Do not skip a step.
    - `not_logged_in`, `token_invalid`, `needs_selection`, `project_not_found`, `missing_scope`: use the `dif-connect-cloud` skill, then run the command again.
    - `source_unauthorized`: `DIF_DB_TOKEN` is missing or wrong. Ask the user.
    - `metric_not_found`, `metric_invalid`, `data_source_invalid`: `metric` or `message` names the file. Fix it with `dif validate`, or ask the user.
-   - `experiment_not_synced`: the cloud has no copy of this experiment yet. Tell the user to push the branch, then try again.
+   - `experiment_not_found`: no file with this id in `dif/experiments/active/` or `dif/experiments/concluded/`. Check the id.
+   - `experiment_not_synced`: dif analytics has no copy of this experiment yet. Tell the user to push the branch, wait for the sync, then try again.
    - Any other error: show it to the user and stop.
 6. If you still have no results, ask the user for the numbers. If they give you numbers, follow "Without dif analytics". Never invent numbers.
 
@@ -68,7 +69,7 @@ If `caveats` has lines, show them to the user, then continue. If `srm.tripped` i
 1. If `decision_draft` is not `null`, start from it. Copy it exactly. Keep every number, sign, interval, p-value, day count and the guardrail text.
 2. You can add context at the end of the same line, for example what ships or what to test next.
 3. Do not round, remove or change a number. Do not write "Guardrails clean" unless the draft says it.
-4. If `decision_draft` is `null` (an override, or no dif analytics), write one line in this shape: `<outcome>. <variant> <lift>% <metric> (95% CI <low>% to <high>%) over <days>d. Next: <next move>.` Take every number from the primary metric (`lift`, `ci95`, `p_value`) and `days`, or from the user. Put a sign on each number, for example `+0.9%` or `-0.6%`.
+4. If `decision_draft` is `null` (an override, or no dif analytics), write one line in this shape: `<outcome>. <variant> <lift>% <metric> (95% CI <low>% to <high>%) over <days>d. Next: <next move>.` Take every number from the treatment entry in the primary metric's `arms` (`lift`, `ci95`, `p_value`) and from `days`, or from the user. Put a sign on each number, for example `+0.9%` or `-0.6%`.
 5. Keep the Decision to one line. Its first line becomes the Learning.
 
 Good Decisions:
@@ -118,16 +119,16 @@ Bad Decisions:
    - `moved_to`: the new path of the experiment file.
    - `decision_drafted`: always `true` when the command succeeds.
    - `surface_appended`: `false` only with `--skip-learning`.
-   - `results_written`: `true` when the results block is in the file. It is `false` without `--results`.
+   - `results_written`: `true` when the results block is in the file. It is `false` without `--results` or `--results-file`.
    - `summary`: the first line of the Decision. It is the text of the new Learning.
 
 `dif conclude` does these things, in this order:
 
-1. It writes `dif/experiments/concluded/<YYYY-MM>-<id>.md` with `status: concluded`, `concluded: <today>`, your text under `## Decision` and, with `--results`, the `results:` block.
+1. It writes `dif/experiments/concluded/<YYYY-MM>-<id>.md` with `status: concluded`, `concluded: <today>`, your text under `## Decision` and, with `--results` or `--results-file`, the `results:` block.
 2. It adds one dated line with the id and `summary` at the top of `## Learnings` in `dif/surfaces/<surface>.md`. New lines go above old lines. It removes placeholder lines in parentheses.
 3. It removes `dif/experiments/active/<id>.md`.
 
-If `--results` fails, `dif conclude` changes no file. `metric_definition_uncommitted` means a metric file has a change that is not committed: `metric` names it. Ask the user to commit it, then run `dif results` and Step 5 again. For other errors, see Step 1, item 5.
+If `--results` or `--results-file` fails, `dif conclude` changes no file. `metric_definition_uncommitted` means a metric file is not committed as it was used: `metric` names it. Ask the user to commit it (and, for hosted dif analytics, to push it). Then run Step 1 and Step 5 again. `results_mismatch` means the `--results-file` object is for a different experiment. For other errors, see Step 1, item 5.
 
 If a step fails, `dif conclude` tries to undo the earlier steps. This is best effort, not a guarantee. A crash can leave both the active file and the concluded copy. If the command fails:
 

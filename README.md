@@ -93,8 +93,8 @@ agent run the commands:
 | `dif-author-experiment` | *"Add a flag for the new checkout, mobile only"* | Drafts the frontmatter, picks weights, runs `dif validate` |
 | `dif-conclude-experiment` | *"Conclude checkout-cta-v2"* | Gets the result with `dif results`, writes the decision from its numbers, archives the file, logs the learning |
 | `dif-record-observation` | *"Write down why checkout conversion fell"* | Writes a dated note to `dif/observations/`, links the experiments and metrics it is about, runs `dif validate` |
-| `dif-triage-experiments` | *"Triage my experiments"* | Reads the dif.sh Cloud overview, then ramps, turns off or concludes each experiment that needs action, one PR each |
-| `dif-connect-cloud` | *"Connect this repo to dif Cloud"* | Signs the CLI in with a browser code, links or creates the dif.sh Cloud project, writes its key, runs `dif build` |
+| `dif-triage-experiments` | *"Triage my experiments"* | Reads the dif analytics overview, then ramps, turns off or concludes each experiment that needs action, one PR each |
+| `dif-connect-cloud` | *"Connect this repo to dif analytics"* | Signs the CLI in with a browser code, links or creates the dif analytics project, writes its key, runs `dif build` |
 
 `dif new` drafts the file with your git email as owner. Open it, write the
 hypothesis, set `status: active`, and run `dif build`. Then install the
@@ -304,9 +304,10 @@ supports, without running `dif init` first:
 npx skills add dif-sh/dif
 ```
 
-The conclude and triage skills read results from dif.sh Cloud, through its
+The conclude skill reads results with `dif results`, from the data source in
+`dif/config.yaml`. The triage skill reads the dif analytics overview through its
 MCP server at `https://cloud.dif.sh/mcp` (set up with a read token) or a read
-token in the `DIF_TOKEN` environment variable. The `dif` CLI itself makes no network calls. See
+token in the `DIF_TOKEN` environment variable. See
 [MCP and API](https://dif.sh/docs/mcp/).
 
 This is the part a dashboard cannot do. In dif the flags are

@@ -117,5 +117,5 @@ Bad: `"Inconclusive."`
 - `.claude/skills/dif-record-observation/`: write a dated observation about the data to `dif/observations/`, link the experiments or metrics it concerns, and run `dif validate`.
 - `.claude/skills/dif-connect-cloud/`: sign the CLI in to dif analytics, link or create the project, write its publishable key, then `dif build`.
 - `.claude/skills/dif-generate-surfaces/`: for fresh repos, read the app and propose the initial set of surfaces. Useful right after `dif init`, or when `dif new --surface X` fails because X doesn't exist yet.
-- https://dif.sh/docs/mcp/: connect dif analytics with a read token, over MCP or as `DIF_TOKEN` for REST. The conclude and triage skills need one of them.
+- https://dif.sh/docs/mcp/: connect dif analytics with a read token, over MCP or as `DIF_TOKEN` for REST. The triage skill needs one of them.
 - https://dif.sh/docs: full documentation.

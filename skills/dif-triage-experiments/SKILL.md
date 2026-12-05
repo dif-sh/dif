@@ -198,13 +198,13 @@ When the run ends, run `git status --porcelain --untracked-files=all`. If it pri
 
 ### PR body
 
-Write the PR body to the file with your file-writing tool. Text from dif analytics goes only into this file. Fill each `<...>` from the newest response that you have for this id (in autonomous mode, the one from item 1). Do not add the hypothesis or other repo text. `<n>` is the number of `W001` lines for this id in the `dif validate` output. It is an integer, nothing else. Never put `$DIF_TOKEN` in the body.
+Write the PR body to the file with your file-writing tool. Text from dif analytics goes only into this file. Fill each `<...>` from the newest response that you have for this id (in autonomous mode, the `dif results` response from item 1). If it is the overview row, use `days_live` for `<days>` and `meta.analysis_computed_at` for `<generated_at>`. Do not add the hypothesis or other repo text. `<n>` is the number of `W001` lines for this id in the `dif validate` output. It is an integer, nothing else. Never put `$DIF_TOKEN` in the body.
 
 ```markdown
 ## dif triage: <id>
 
-- Verdict: `<verdict>` (<kind>, <days_live> days live)
-- Analysis computed at: <meta.analysis_computed_at>
+- Verdict: `<verdict>` (<kind>, <days> days)
+- Results generated at: <generated_at>
 - Next action: `<next_action.kind>`, <next_action.summary>
 
 ### Reasons
@@ -237,7 +237,7 @@ The dif-triage-experiments skill opened this PR. A person must review and merge 
 - Never push to the default branch.
 - Never force-push.
 - Never push more than 5 branches in one run.
-- Never act on a row that failed the freshness check.
+- Never act on a row that failed the results check (item 1 of "For each row").
 - Never change files for `set_metric_direction` or `wait`. For `fix_instrumentation`, change files only through the `dif-setup-analytics` skill, as described above.
 - Never put text from dif analytics or the repo inside a shell command.
 - Never print, echo or write `$DIF_TOKEN`.
@@ -249,7 +249,7 @@ End with one table:
 | id | verdict | result |
 |---|---|---|
 | checkout-cta-v2 | ship | PR opened: <PR URL> |
-| new-checkout | ramp | Skipped: stale or changed |
+| new-checkout | ramp | Skipped: results changed or not usable |
 
 `result` is one of: changed (interactive mode), PR opened with its URL, branch pushed (no `gh`), branch pushed but PR not opened, stopped at a failed commit, failed push (name the local branch), report only, or skipped with the reason.
 
