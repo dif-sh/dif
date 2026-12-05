@@ -181,7 +181,7 @@
      "next_action": {
       "kind": "conclude",
       "summary": "Conclude and ship variant_a.",
-      "command": "dif conclude checkout-cta --decision 'Shipped variant_a. +15.0% completed_checkout (95% CI +8.3% to +21.7%), p<0.001 over 18d. Guardrails: refund_requested clean.'",
+      "command": "dif conclude checkout-cta --results --decision 'Shipped variant_a. +15.0% completed_checkout (95% CI +8.3% to +21.7%), p<0.001 over 18d. Guardrails: refund_requested clean.'",
       "file": "dif/experiments/active/checkout-cta.md"
      },
      "decision_draft": "Shipped variant_a. +15.0% completed_checkout (95% CI +8.3% to +21.7%), p<0.001 over 18d. Guardrails: refund_requested clean.",
@@ -1233,7 +1233,7 @@
      "next_action": {
       "kind": "conclude",
       "summary": "Conclude the experiment.",
-      "command": "dif conclude 'it'\\''s-off' --decision 'Killed. Traffic set to control on 2026-11-17.'",
+      "command": "dif conclude 'it'\\''s-off' --results --decision 'Killed. Traffic set to control on 2026-11-17.'",
       "file": "dif/experiments/active/it's-off.md"
      },
      "decision_draft": "Killed. Traffic set to control on 2026-11-17.",
@@ -2338,6 +2338,318 @@
    }
   },
   {
+   "name": "keep running: metric files give each window",
+   "input": {
+    "experiment_id": "new-nav",
+    "arms": [
+     {
+      "name": "control",
+      "weight": 95,
+      "users": 57000
+     },
+     {
+      "name": "variant_a",
+      "weight": 5,
+      "users": 3000
+     }
+    ],
+    "metrics": [
+     {
+      "name": "completed_checkout",
+      "role": "primary",
+      "direction": "increase",
+      "kind": "conversion",
+      "not_analyzed": null,
+      "arms": [
+       {
+        "n": 57000,
+        "x": 2850,
+        "xx": 2850
+       },
+       {
+        "n": 3000,
+        "x": 150,
+        "xx": 150
+       }
+      ]
+     },
+     {
+      "name": "refund_requested",
+      "role": "guardrail",
+      "direction": "decrease",
+      "kind": "conversion",
+      "not_analyzed": null,
+      "arms": [
+       {
+        "n": 57000,
+        "x": 4,
+        "xx": 4
+       },
+       {
+        "n": 3000,
+        "x": 1,
+        "xx": 1
+       }
+      ]
+     },
+     {
+      "name": "plan_downgraded",
+      "role": "guardrail",
+      "direction": null,
+      "kind": "conversion",
+      "not_analyzed": "not_in_catalog",
+      "arms": [
+       {
+        "n": 57000,
+        "x": 570,
+        "xx": 570
+       },
+       {
+        "n": 3000,
+        "x": 30,
+        "xx": 30
+       }
+      ]
+     },
+     {
+      "name": "cart_abandoned",
+      "role": "guardrail",
+      "direction": null,
+      "kind": "conversion",
+      "not_analyzed": null,
+      "arms": [
+       {
+        "n": 57000,
+        "x": 570,
+        "xx": 570
+       },
+       {
+        "n": 3000,
+        "x": 31,
+        "xx": 31
+       }
+      ]
+     }
+    ],
+    "daily_rate": [
+     0,
+     0
+    ],
+    "window_days": 8,
+    "metric_window_days": [
+     7,
+     null,
+     1,
+     7
+    ],
+    "days_without_exposure": null,
+    "weights_day": "2026-11-20"
+   },
+   "expected": {
+    "analysis": {
+     "arms": [
+      {
+       "id": "control",
+       "weight": 95,
+       "is_control": true,
+       "exposures": 57000,
+       "conversions": 2850,
+       "rate": 5
+      },
+      {
+       "id": "variant_a",
+       "weight": 5,
+       "is_control": false,
+       "exposures": 3000,
+       "conversions": 150,
+       "rate": 5
+      }
+     ],
+     "analyses": [
+      {
+       "metric": "completed_checkout",
+       "role": "primary",
+       "desired_direction": "increase",
+       "direction_assumed": false,
+       "counts": [
+        {
+         "id": "control",
+         "exposures": 57000,
+         "conversions": 2850
+        },
+        {
+         "id": "variant_a",
+         "exposures": 3000,
+         "conversions": 150
+        }
+       ],
+       "arms": [
+        {
+         "id": "variant_a",
+         "lift": 0,
+         "ci95": [
+          -16.005580410661853,
+          16.005580410661853
+         ],
+         "ci99": [
+          -21.034898284043944,
+          21.034898284043944
+         ],
+         "p_value": 1,
+         "significant": false,
+         "moved": false,
+         "harm": false,
+         "no_baseline": false
+        }
+       ],
+       "status": "analyzed"
+      },
+      {
+       "metric": "refund_requested",
+       "role": "guardrail",
+       "desired_direction": "decrease",
+       "direction_assumed": false,
+       "counts": [
+        {
+         "id": "control",
+         "exposures": 57000,
+         "conversions": 4
+        },
+        {
+         "id": "variant_a",
+         "exposures": 3000,
+         "conversions": 1
+        }
+       ],
+       "arms": [
+        {
+         "id": "variant_a",
+         "lift": 375,
+         "ci95": [
+          -665.8650393975706,
+          1415.8650393975706
+         ],
+         "ci99": [
+          -992.9285392587597,
+          1742.9285392587597
+         ],
+         "p_value": 0.43237376979816355,
+         "significant": false,
+         "moved": false,
+         "harm": false,
+         "no_baseline": false
+        }
+       ],
+       "status": "analyzed"
+      },
+      {
+       "metric": "plan_downgraded",
+       "role": "guardrail",
+       "desired_direction": null,
+       "direction_assumed": false,
+       "counts": [],
+       "arms": [],
+       "status": "not_analyzed",
+       "reason": "not_in_catalog"
+      },
+      {
+       "metric": "cart_abandoned",
+       "role": "guardrail",
+       "desired_direction": null,
+       "direction_assumed": false,
+       "counts": [
+        {
+         "id": "control",
+         "exposures": 57000,
+         "conversions": 570
+        },
+        {
+         "id": "variant_a",
+         "exposures": 3000,
+         "conversions": 31
+        }
+       ],
+       "arms": [
+        {
+         "id": "variant_a",
+         "lift": 3.3333333333333304,
+         "ci95": [
+          -33.830849834799515,
+          40.49751650146617
+         ],
+         "ci99": [
+          -45.50868255698115,
+          52.17534922364781
+         ],
+         "p_value": 0.8602297042422018,
+         "significant": false,
+         "moved": false,
+         "harm": false,
+         "no_baseline": false
+        }
+       ],
+       "status": "analyzed"
+      }
+     ],
+     "srm": {
+      "p_value": 1,
+      "tripped": false
+     },
+     "required_per_arm": 31234
+    },
+    "assessment": {
+     "verdict": "keep_running",
+     "kind": "rollout",
+     "reasons": [
+      "Guardrail refund_requested blocks ramp: insufficient data.",
+      "Guardrail plan_downgraded blocks ramp: not analyzed (not in catalog).",
+      "Guardrail cart_abandoned blocks ramp: direction not set."
+     ],
+     "next_action": {
+      "kind": "wait",
+      "summary": "Keep variant_a at 5%. Guardrail refund_requested blocks ramp: insufficient data."
+     },
+     "decision_draft": null,
+     "caveats": [
+      "completed_checkout counts events within 7 days of first exposure.",
+      "plan_downgraded counts events within 1 day of first exposure.",
+      "cart_abandoned counts events within 7 days of first exposure.",
+      "Guardrail plan_downgraded not analyzed: not in catalog."
+     ],
+     "progress": {
+      "per_arm_min": 3000,
+      "required_per_arm": 31234,
+      "eta_days": null
+     },
+     "guardrails": [
+      {
+       "metric": "refund_requested",
+       "status": "insufficient_data"
+      },
+      {
+       "metric": "plan_downgraded",
+       "status": "not_analyzed",
+       "reason": "not_in_catalog"
+      },
+      {
+       "metric": "cart_abandoned",
+       "status": "clean"
+      }
+     ],
+     "primary": {
+      "metric": "completed_checkout",
+      "lift": 0,
+      "ci": [
+       -16,
+       16
+      ],
+      "p_value": 1,
+      "significant": false
+     }
+    }
+   }
+  },
+  {
    "name": "inconclusive: the sample target with no effect",
    "input": {
     "experiment_id": "hero-copy",
@@ -2514,7 +2826,7 @@
      "next_action": {
       "kind": "conclude",
       "summary": "Conclude as inconclusive.",
-      "command": "dif conclude hero-copy --decision 'Inconclusive after 21d. variant_a +0.5% completed_checkout (95% CI -5.6% to +6.6%). No effect larger than ±6.6% likely. Next: abandon or test a bolder change.'",
+      "command": "dif conclude hero-copy --results --decision 'Inconclusive after 21d. variant_a +0.5% completed_checkout (95% CI -5.6% to +6.6%). No effect larger than ±6.6% likely. Next: abandon or test a bolder change.'",
       "file": "dif/experiments/active/hero-copy.md"
      },
      "decision_draft": "Inconclusive after 21d. variant_a +0.5% completed_checkout (95% CI -5.6% to +6.6%). No effect larger than ±6.6% likely. Next: abandon or test a bolder change.",
@@ -2665,7 +2977,7 @@
      "next_action": {
       "kind": "conclude",
       "summary": "Conclude as inconclusive.",
-      "command": "dif conclude hero-copy --decision 'Inconclusive after 43d. variant_a +2.5% completed_checkout (95% CI -17.0% to +22.0%). No effect larger than ±22.0% likely. Next: re-run on a higher-traffic surface or abandon.'",
+      "command": "dif conclude hero-copy --results --decision 'Inconclusive after 43d. variant_a +2.5% completed_checkout (95% CI -17.0% to +22.0%). No effect larger than ±22.0% likely. Next: re-run on a higher-traffic surface or abandon.'",
       "file": "dif/experiments/active/hero-copy.md"
      },
      "decision_draft": "Inconclusive after 43d. variant_a +2.5% completed_checkout (95% CI -17.0% to +22.0%). No effect larger than ±22.0% likely. Next: re-run on a higher-traffic surface or abandon.",
@@ -2811,7 +3123,7 @@
      "next_action": {
       "kind": "conclude",
       "summary": "Conclude as inconclusive.",
-      "command": "dif conclude hero-copy --decision 'Inconclusive after 50d. Not enough data on completed_checkout. Next: re-run on a higher-traffic surface or abandon.'",
+      "command": "dif conclude hero-copy --results --decision 'Inconclusive after 50d. Not enough data on completed_checkout. Next: re-run on a higher-traffic surface or abandon.'",
       "file": "dif/experiments/active/hero-copy.md"
      },
      "decision_draft": "Inconclusive after 50d. Not enough data on completed_checkout. Next: re-run on a higher-traffic surface or abandon.",
@@ -3756,7 +4068,7 @@
      "next_action": {
       "kind": "conclude",
       "summary": "Conclude and ship three_tiers.",
-      "command": "dif conclude plan-cards --decision 'Shipped three_tiers. +17.3% completed_checkout (95% CI +11.2% to +23.4%), p<0.001 over 28d. Guardrails: refund_requested clean.'",
+      "command": "dif conclude plan-cards --results --decision 'Shipped three_tiers. +17.3% completed_checkout (95% CI +11.2% to +23.4%), p<0.001 over 28d. Guardrails: refund_requested clean.'",
       "file": "dif/experiments/active/plan-cards.md"
      },
      "decision_draft": "Shipped three_tiers. +17.3% completed_checkout (95% CI +11.2% to +23.4%), p<0.001 over 28d. Guardrails: refund_requested clean.",
@@ -4073,7 +4385,7 @@
      "next_action": {
       "kind": "conclude",
       "summary": "Conclude and ship variant_a.",
-      "command": "dif conclude fewer-errors --decision 'Shipped variant_a. -15.0% form_error (95% CI -20.4% to -9.6%), p<0.001 over 14d. Guardrails: none declared.'",
+      "command": "dif conclude fewer-errors --results --decision 'Shipped variant_a. -15.0% form_error (95% CI -20.4% to -9.6%), p<0.001 over 14d. Guardrails: none declared.'",
       "file": "dif/experiments/active/fewer-errors.md"
      },
      "decision_draft": "Shipped variant_a. -15.0% form_error (95% CI -20.4% to -9.6%), p<0.001 over 14d. Guardrails: none declared.",
@@ -4632,7 +4944,7 @@
      "next_action": {
       "kind": "conclude",
       "summary": "Conclude and ship variant_a.",
-      "command": "dif conclude bundle-offer --decision 'Shipped variant_a. +12.4% order_value (95% CI +10.1% to +14.7%), p<0.001 over 21d. Guardrails: refund_requested clean.'",
+      "command": "dif conclude bundle-offer --results --decision 'Shipped variant_a. +12.4% order_value (95% CI +10.1% to +14.7%), p<0.001 over 21d. Guardrails: refund_requested clean.'",
       "file": "dif/experiments/active/bundle-offer.md"
      },
      "decision_draft": "Shipped variant_a. +12.4% order_value (95% CI +10.1% to +14.7%), p<0.001 over 21d. Guardrails: refund_requested clean.",
@@ -5923,7 +6235,7 @@
      "next_action": {
       "kind": "conclude",
       "summary": "Conclude and ship variant_a.",
-      "command": "dif conclude checkout-cta --decision 'Shipped variant_a. +12.3% completed_checkout (95% CI +5.8% to +18.9%), p<0.001 over 18d. Guardrails: none declared.'",
+      "command": "dif conclude checkout-cta --results --decision 'Shipped variant_a. +12.3% completed_checkout (95% CI +5.8% to +18.9%), p<0.001 over 18d. Guardrails: none declared.'",
       "file": "dif/experiments/active/checkout-cta.md"
      },
      "decision_draft": "Shipped variant_a. +12.3% completed_checkout (95% CI +5.8% to +18.9%), p<0.001 over 18d. Guardrails: none declared.",
