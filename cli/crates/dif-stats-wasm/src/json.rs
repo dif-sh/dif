@@ -1,6 +1,6 @@
 use dif_stats::{
-    ArmAnswer, ArmCounts, ArmLift, ArmTotals, Comparison, Direction, Metric, MetricAnalysis,
-    Moments, Role, Status, Values, VerdictInput,
+    ArmAnswer, ArmCounts, ArmLift, ArmTotals, Comparison, Direction, EventWindow, Metric,
+    MetricAnalysis, Moments, Role, Status, Values, VerdictInput,
 };
 use serde::{Deserialize, Deserializer};
 use serde_json::{json, Map, Value};
@@ -416,6 +416,8 @@ struct AssessIn {
     window_days: u32,
     days_without_exposure: Option<u32>,
     weights_day: String,
+    /// In `analysis.analyses` order. Null has no limit.
+    metric_window_days: Option<Vec<Option<u32>>>,
 }
 
 /// Input: a case's `input`, with `analysis` in place of `metrics`.
@@ -431,6 +433,10 @@ pub fn assess(input: &str) -> Result<String, String> {
         window_days: input.window_days,
         days_without_exposure: input.days_without_exposure,
         weights_day: &input.weights_day,
+        event_window: input
+            .metric_window_days
+            .as_deref()
+            .map_or(EventWindow::OneDay, EventWindow::PerMetric),
     });
     let Some(assessment) = assessment else {
         return Ok("null".to_owned());
