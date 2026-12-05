@@ -182,3 +182,13 @@ test("exits 2 for a metric kind it does not know", { skip }, () => {
   assert.equal(res.status, 2);
   assert.match(res.stderr, /funnel/);
 });
+
+test("names the reason when it cannot connect", () => {
+  const res = spawnSync(process.execPath, [script], {
+    input: JSON.stringify(request),
+    env: { ...env, DIF_PG_URL: "postgres://localhost:1/none" },
+    encoding: "utf8",
+  });
+  assert.equal(res.status, 1);
+  assert.match(res.stderr, /ECONNREFUSED/);
+});
