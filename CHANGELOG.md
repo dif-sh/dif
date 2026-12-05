@@ -13,14 +13,16 @@ connector protocol are in [docs/analytics-contract.md](docs/analytics-contract.m
 
 - `dif results <experiment>` shows the numbers and the verdict for one experiment.
   `--json` gives one object. It reads from the source that `data_source` in
-  `dif/config.yaml` names: `hosted` (the default), `dif-db` or `connector`. (#94)
+  `dif/config.yaml` names: `hosted` (the default), `dif-db` or `connector`.
+  `dif validate` reports `E022` for a `data_source` that `dif results` cannot
+  read. (#94)
 - `dif conclude --results` writes a `results:` snapshot into the experiment front
   matter, with the `definition_commit` of the metric files. `--results-file <path>`
   reads the snapshot from a `dif results --json` file, or from stdin with `-`.
   Without these flags, `dif conclude` makes no network call, as before. (#94)
 - Metric files `dif/metrics/<id>.yaml` (`count`, `unique_users`, `sum`,
   `conversion`, `ratio`), `dif/goals.yaml` and `dif/observations/*.md`.
-  `dif validate` checks them with the new codes `E014` to `E022` and `W007` to
+  `dif validate` checks them with the new codes `E014` to `E021` and `W007` to
   `W009`. `dif init` creates empty `dif/metrics/` and `dif/observations/` folders. (#90)
 - `dif build` types `dif.track()` from `dif/tracking-plan.yaml`. A plan event can
   give each prop a type (`string`, `number`, `boolean`). A wrong event name, an
