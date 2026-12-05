@@ -6260,6 +6260,215 @@
      }
     }
    }
+  },
+  {
+   "name": "concluded: a ship verdict needs no action",
+   "input": {
+    "experiment_id": "checkout-cta",
+    "arms": [
+     {
+      "name": "control",
+      "weight": 50,
+      "users": 40000
+     },
+     {
+      "name": "variant_a",
+      "weight": 50,
+      "users": 40000
+     }
+    ],
+    "metrics": [
+     {
+      "name": "completed_checkout",
+      "role": "primary",
+      "direction": "increase",
+      "kind": "conversion",
+      "not_analyzed": null,
+      "arms": [
+       {
+        "n": 40000,
+        "x": 2000,
+        "xx": 2000
+       },
+       {
+        "n": 40000,
+        "x": 2300,
+        "xx": 2300
+       }
+      ]
+     },
+     {
+      "name": "refund_requested",
+      "role": "guardrail",
+      "direction": "decrease",
+      "kind": "conversion",
+      "not_analyzed": null,
+      "arms": [
+       {
+        "n": 40000,
+        "x": 400,
+        "xx": 400
+       },
+       {
+        "n": 40000,
+        "x": 395,
+        "xx": 395
+       }
+      ]
+     }
+    ],
+    "daily_rate": [
+     0,
+     0
+    ],
+    "window_days": 18,
+    "days_without_exposure": null,
+    "weights_day": "2026-11-20",
+    "concluded": true
+   },
+   "expected": {
+    "analysis": {
+     "arms": [
+      {
+       "id": "control",
+       "weight": 50,
+       "is_control": true,
+       "exposures": 40000,
+       "conversions": 2000,
+       "rate": 5
+      },
+      {
+       "id": "variant_a",
+       "weight": 50,
+       "is_control": false,
+       "exposures": 40000,
+       "conversions": 2300,
+       "rate": 5.75
+      }
+     ],
+     "analyses": [
+      {
+       "metric": "completed_checkout",
+       "role": "primary",
+       "desired_direction": "increase",
+       "direction_assumed": false,
+       "counts": [
+        {
+         "id": "control",
+         "exposures": 40000,
+         "conversions": 2000
+        },
+        {
+         "id": "variant_a",
+         "exposures": 40000,
+         "conversions": 2300
+        }
+       ],
+       "arms": [
+        {
+         "id": "variant_a",
+         "lift": 15,
+         "ci95": [
+          8.295449763552508,
+          21.704550236447492
+         ],
+         "ci99": [
+          6.188727390979759,
+          23.811272609020243
+         ],
+         "p_value": 0.0000025550099719418155,
+         "significant": true,
+         "moved": true,
+         "harm": false,
+         "no_baseline": false
+        }
+       ],
+       "status": "analyzed"
+      },
+      {
+       "metric": "refund_requested",
+       "role": "guardrail",
+       "desired_direction": "decrease",
+       "direction_assumed": false,
+       "counts": [
+        {
+         "id": "control",
+         "exposures": 40000,
+         "conversions": 400
+        },
+        {
+         "id": "variant_a",
+         "exposures": 40000,
+         "conversions": 395
+        }
+       ],
+       "arms": [
+        {
+         "id": "variant_a",
+         "lift": -1.250000000000001,
+         "ci95": [
+          -14.910828435938337,
+          12.410828435938333
+         ],
+         "ci99": [
+          -19.203371839881655,
+          16.703371839881655
+         ],
+         "p_value": 0.8585523456846671,
+         "significant": false,
+         "moved": false,
+         "harm": false,
+         "no_baseline": false
+        }
+       ],
+       "status": "analyzed"
+      }
+     ],
+     "srm": {
+      "p_value": 1,
+      "tripped": false
+     },
+     "required_per_arm": 31234
+    },
+    "assessment": {
+     "verdict": "ship",
+     "kind": "experiment",
+     "reasons": [
+      "variant_a +15.0% completed_checkout (95% CI +8.3% to +21.7%), p<0.001.",
+      "Sample target reached: 40,000 of 31,234 per arm.",
+      "Guardrails: refund_requested clean."
+     ],
+     "next_action": {
+      "kind": "conclude",
+      "summary": "Already concluded. No action is needed."
+     },
+     "decision_draft": null,
+     "caveats": [
+      "Conversions count events within 24h of first exposure."
+     ],
+     "progress": {
+      "per_arm_min": 40000,
+      "required_per_arm": 31234,
+      "eta_days": 0
+     },
+     "guardrails": [
+      {
+       "metric": "refund_requested",
+       "status": "clean"
+      }
+     ],
+     "primary": {
+      "metric": "completed_checkout",
+      "lift": 15,
+      "ci": [
+       8.3,
+       21.7
+      ],
+      "p_value": 0,
+      "significant": true
+     }
+    }
+   }
   }
  ]
 }

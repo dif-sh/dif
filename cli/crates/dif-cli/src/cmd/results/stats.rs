@@ -180,6 +180,7 @@ pub fn body(
     answer: &Answer,
     days: u32,
     today: &str,
+    concluded: bool,
 ) -> Value {
     let arms: Vec<Arm> = variants
         .iter()
@@ -257,6 +258,7 @@ pub fn body(
         days_without_exposure: answer.users.iter().all(|&u| u == 0).then_some(days),
         weights_day: today,
         event_window: EventWindow::PerMetric(&windows),
+        concluded,
     })
     .expect("an experiment has a primary metric and a control");
 
@@ -499,7 +501,7 @@ mod tests {
     fn body_has_the_contract_fields() {
         let (c, r) = (conversion(), refund_rate());
         let a = parse(&response()).unwrap();
-        let out = body("exp", &variants(), &[&c, &r], &a, 14, "2026-12-04");
+        let out = body("exp", &variants(), &[&c, &r], &a, 14, "2026-12-04", false);
         assert_eq!(out["control"], "control");
         assert_eq!(
             out["arms"][1],
@@ -553,7 +555,7 @@ mod tests {
                 2
             ]],
         };
-        let out = body("exp", &variants(), &[&c], &a, 3, "2026-12-04");
+        let out = body("exp", &variants(), &[&c], &a, 3, "2026-12-04", false);
         assert!(out["srm"]["p_value"].is_null());
         assert_eq!(out["metrics"][0]["status"], "insufficient_data");
         assert!(out["metrics"][0]["arms"][1]["lift"].is_null());

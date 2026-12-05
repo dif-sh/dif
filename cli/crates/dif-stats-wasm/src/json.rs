@@ -418,6 +418,8 @@ struct AssessIn {
     weights_day: String,
     /// In `analysis.analyses` order. Null has no limit.
     metric_window_days: Option<Vec<Option<u32>>>,
+    #[serde(default)]
+    concluded: bool,
 }
 
 /// Input: a case's `input`, with `analysis` in place of `metrics`.
@@ -437,6 +439,7 @@ pub fn assess(input: &str) -> Result<String, String> {
             .metric_window_days
             .as_deref()
             .map_or(EventWindow::OneDay, EventWindow::PerMetric),
+        concluded: input.concluded,
     });
     let Some(assessment) = assessment else {
         return Ok("null".to_owned());
