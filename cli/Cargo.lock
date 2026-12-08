@@ -317,7 +317,7 @@ dependencies = [
 
 [[package]]
 name = "dif-cli"
-version = "0.12.0"
+version = "0.13.0"
 dependencies = [
  "chrono",
  "clap",
@@ -337,7 +337,7 @@ dependencies = [
 
 [[package]]
 name = "dif-core"
-version = "0.12.0"
+version = "0.13.0"
 dependencies = [
  "chrono",
  "ignore",
