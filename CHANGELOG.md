@@ -86,9 +86,8 @@ connector protocol are in [docs/analytics-contract.md](docs/analytics-contract.m
   `dif/experiments/active/<id>.md`. The `dif-db` and `connector` sources are correct.
 - `dif conclude <id> --json` for an unknown id gives a sentence in `error`, not a
   code such as `experiment_not_found`.
-- `data_source: dif-db` needs a dif-db that serves `POST /v1/results`. On a
-  self-hosted dif-db, a metric with a `filter` or a `sum` over a property needs a
-  tenant that stores event properties. A filter on the event's own `currency` field
-  matches nothing. Track events older than the tenant horizon (7 days by default)
-  are dropped, so their metrics show 0 (`dif results` gives a caveat, #99). Use a
-  connector for these cases.
+- `data_source: dif-db` needs a dif-db that serves `POST /v1/results`. A metric with
+  a `filter` or a `sum` over a property needs a dif-db built with `m5-write`, run
+  with `serve --analytics`, and a key added with `--analytics`. Track events older
+  than the tenant horizon (7 days by default) are held back and are not in the
+  numbers; `dif results` gives a caveat (#99). Use a connector for these cases.
