@@ -279,6 +279,13 @@ fn local(
         &now.format("%Y-%m-%d").to_string(),
         spec.concluded.is_some(),
     );
+    let late = raw["late_events"].as_u64().unwrap_or(0);
+    if let (Some(list), Some(_), true) = (out["caveats"].as_array_mut(), url, late > 0) {
+        list.push(json!(format!(
+            "dif-db left out {late} late events: they are older than the project's horizon. \
+             The count is for the whole project in about the last 28 days."
+        )));
+    }
     out["experiment"] = json!(spec.id);
     out["source"] = json!({
         "type": if url.is_some() { "dif-db" } else { "connector" },
@@ -456,6 +463,32 @@ mod tests {
         assert_eq!(out["days"], 19);
         assert_eq!(out["metrics"][0]["definition_commit"], Value::Null);
         assert_eq!(out["metrics"][0]["definition_dirty"], false);
+    }
+
+    #[test]
+    fn dif_db_late_events_add_a_caveat() {
+        let late_caveats = |late: &str| {
+            let body = RESPONSE.replace(r#""as_of""#, &format!(r#"{late}"as_of""#));
+            let server = FakeServer::start(move |_| (200, body.clone()));
+            let (_tmp, ws) = workspace(&format!(
+                "data_source:\n  type: dif-db\n  url: {}\n",
+                server.url
+            ));
+            let out = fetch(&ws, &query("exp"), &env("http://unused"), None).unwrap();
+            out["caveats"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter_map(Value::as_str)
+                .filter(|c| c.contains("late"))
+                .map(String::from)
+                .collect::<Vec<_>>()
+        };
+        let lines = late_caveats(r#""late_events":3,"#);
+        assert_eq!(lines.len(), 1);
+        assert!(lines[0].contains("3 "), "{}", lines[0]);
+        assert!(late_caveats(r#""late_events":0,"#).is_empty());
+        assert!(late_caveats("").is_empty());
     }
 
     #[test]
