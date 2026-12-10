@@ -232,7 +232,9 @@ impl Workspace {
     }
 }
 
-fn find_workspace_root(start: &Path) -> Option<PathBuf> {
+/// The nearest folder at or above `start`
+/// that has `dif/config.yaml`.
+pub fn find_workspace_root(start: &Path) -> Option<PathBuf> {
     let mut cur = start.canonicalize().ok()?;
     loop {
         if cur.join(paths::CONFIG_FILE).is_file() {

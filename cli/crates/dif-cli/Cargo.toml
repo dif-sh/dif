@@ -30,6 +30,7 @@ regex       = { workspace = true }
 chrono      = { workspace = true }
 serde       = { workspace = true }
 ureq        = { workspace = true }
+fd-lock     = { workspace = true }
 
 [dev-dependencies]
 tempfile    = { workspace = true }

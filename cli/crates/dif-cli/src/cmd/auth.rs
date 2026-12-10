@@ -2,6 +2,7 @@
 
 use super::CmdError;
 use crate::cloud::credentials::{PendingLogin, StoredCredential};
+use crate::cloud::unclaimed;
 use crate::cloud::{
     print_json, rejected, ApiError, Client, Clock, CloudEnv, Failure, RealClock, Source,
 };
@@ -118,13 +119,8 @@ fn login(args: &LoginArgs, env: &CloudEnv, json: bool) -> Outcome {
         Err(f) => return Ok(Err(f)),
     };
 
-    let payload = json!({
-        "ok": true,
-        "status": "logged_in",
-        "user": cred.user,
-        "expires_at": cred.expires_at,
-    });
-    if !print_json(json, &payload) {
+    let has_unclaimed = unclaimed::for_cwd(env).is_some();
+    if !print_json(json, &logged_in_json(&cred, has_unclaimed)) {
         println!(
             "{} logged in as {}",
             style("✓").green().bold(),
@@ -133,8 +129,28 @@ fn login(args: &LoginArgs, env: &CloudEnv, json: bool) -> Outcome {
                 .and_then(|u| u["email"].as_str())
                 .unwrap_or("unknown user"),
         );
+        if has_unclaimed {
+            eprintln!(
+                "  this folder has an unclaimed project; run {} to move it into your org",
+                style("dif site claim").bold()
+            );
+        }
     }
     Ok(Ok(()))
+}
+
+/// A login never claims a project. It only names the command.
+fn logged_in_json(cred: &StoredCredential, has_unclaimed: bool) -> Value {
+    let mut payload = json!({
+        "ok": true,
+        "status": "logged_in",
+        "user": cred.user,
+        "expires_at": cred.expires_at,
+    });
+    if has_unclaimed {
+        payload["next"] = json!("dif site claim");
+    }
+    payload
 }
 
 /// Wait for the person to approve `pending`, then save the token.
@@ -510,6 +526,26 @@ mod tests {
         logout(&env, true).unwrap().unwrap();
         assert_eq!(server.paths(), ["/v1/cli/logout"]);
         assert!(env.load_credential().is_none());
+    }
+
+    #[test]
+    fn login_names_the_claim_command_only_for_an_unclaimed_folder() {
+        let cred = StoredCredential {
+            token: "dif_cli_x".into(),
+            cloud_url: "https://cloud.dif.sh".into(),
+            user: Some(json!({ "id": "u1", "email": "dev@example.com" })),
+            expires_at: Some("2027-02-03T00:00:00Z".into()),
+        };
+        assert_eq!(
+            logged_in_json(&cred, false),
+            json!({
+                "ok": true,
+                "status": "logged_in",
+                "user": { "id": "u1", "email": "dev@example.com" },
+                "expires_at": "2027-02-03T00:00:00Z",
+            })
+        );
+        assert_eq!(logged_in_json(&cred, true)["next"], "dif site claim");
     }
 
     #[test]

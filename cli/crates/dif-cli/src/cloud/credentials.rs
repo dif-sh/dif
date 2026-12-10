@@ -170,7 +170,7 @@ impl CloudEnv {
     }
 }
 
-fn load<T: for<'de> Deserialize<'de>>(path: &Path) -> Option<T> {
+pub(super) fn load<T: for<'de> Deserialize<'de>>(path: &Path) -> Option<T> {
     let text = std::fs::read_to_string(path).ok()?;
     serde_json::from_str(&text).ok()
 }
@@ -184,15 +184,19 @@ fn remove(path: Option<PathBuf>) -> std::io::Result<bool> {
     }
 }
 
-/// Write a temp file, then rename it.
-/// Readers thus never see half a token.
-fn write_private<T: Serialize>(path: &Path, value: &T) -> std::io::Result<()> {
-    let dir = path.parent().expect("credential path has a parent");
+pub(super) fn create_private_dir(file: &Path) -> std::io::Result<()> {
+    let dir = file.parent().expect("credential path has a parent");
     let mut builder = std::fs::DirBuilder::new();
     builder.recursive(true);
     #[cfg(unix)]
     std::os::unix::fs::DirBuilderExt::mode(&mut builder, 0o700);
-    builder.create(dir)?;
+    builder.create(dir)
+}
+
+/// Write a temp file, then rename it.
+/// Readers thus never see half a token.
+pub(super) fn write_private<T: Serialize>(path: &Path, value: &T) -> std::io::Result<()> {
+    create_private_dir(path)?;
 
     let tmp = path.with_extension("json.tmp");
     let mut opts = std::fs::OpenOptions::new();

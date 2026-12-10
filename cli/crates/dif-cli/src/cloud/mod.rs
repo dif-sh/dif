@@ -4,6 +4,7 @@
 pub mod credentials;
 #[cfg(test)]
 pub mod fake_server;
+pub mod unclaimed;
 
 use console::style;
 use serde_json::{json, Map, Value};
@@ -81,7 +82,8 @@ impl ApiError {
                     }
                     return f;
                 }
-                let mapped = site_route_failure(status, code.as_deref());
+                let mapped = site_route_failure(status, code.as_deref())
+                    .or_else(|| unclaimed_route_failure(status, code.as_deref()));
                 if let Some(f) = mapped {
                     return match hint {
                         Some(h) => f.with("hint", json!(h)),
@@ -151,6 +153,31 @@ fn site_route_failure(status: u16, code: Option<&str>) -> Option<Failure> {
             "site_not_set_up",
             1,
             "site analytics has no key for this env yet",
+        ),
+        _ => return None,
+    };
+    Some(Failure::new(name, exit, msg))
+}
+
+/// Codes of the `/v1/cli/unclaimed` routes only.
+fn unclaimed_route_failure(status: u16, code: Option<&str>) -> Option<Failure> {
+    let (name, exit, msg): (&'static str, u8, &str) = match (status, code?) {
+        (401 | 404, "claim_token_invalid") => (
+            "claim_token_invalid",
+            2,
+            "dif analytics does not know this unclaimed project: it was deleted after 30 days, \
+             or the token is wrong; run dif site setup --unclaimed again (the site key changes)",
+        ),
+        (410, "already_claimed") => (
+            "already_claimed",
+            2,
+            "this project was claimed; run dif auth login",
+        ),
+        (409, "org_not_eligible") => ("org_not_eligible", 1, "this org cannot hold site analytics"),
+        (503, "unclaimed_unavailable") => (
+            "unclaimed_unavailable",
+            1,
+            "projects with no account are not available right now; run dif auth login",
         ),
         _ => return None,
     };
@@ -449,6 +476,43 @@ mod tests {
     fn site_not_set_up_is_exit_1() {
         let f = server_error(409, r#"{"error":"site_not_set_up"}"#);
         assert_eq!((f.code, f.exit), ("site_not_set_up", 1));
+    }
+
+    #[test]
+    fn unclaimed_route_codes_map_to_their_own_failures() {
+        for (status, code, exit) in [
+            (401, "claim_token_invalid", 2),
+            (404, "claim_token_invalid", 2),
+            (410, "already_claimed", 2),
+            (409, "org_not_eligible", 1),
+            (503, "unclaimed_unavailable", 1),
+        ] {
+            let e = ApiError::Status {
+                status,
+                code: Some(code.into()),
+                retry_after: None,
+                hint: None,
+                body: Map::new(),
+            };
+            let f = e.into_failure();
+            assert_eq!((f.code, f.exit), (code, exit), "{status}");
+        }
+    }
+
+    #[test]
+    fn a_dead_claim_token_keeps_the_login() {
+        let tmp = tempfile::tempdir().unwrap();
+        let env = env_with_file(tmp.path(), None);
+        let session = env.session().unwrap();
+        let e = ApiError::Status {
+            status: 401,
+            code: Some("claim_token_invalid".into()),
+            retry_after: None,
+            hint: None,
+            body: Map::new(),
+        };
+        assert_eq!(rejected(&env, &session, e).code, "claim_token_invalid");
+        assert!(env.load_credential().is_some());
     }
 
     #[test]
