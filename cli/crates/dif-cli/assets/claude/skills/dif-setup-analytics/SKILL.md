@@ -13,7 +13,7 @@ Use this skill to make a project send the right events to dif analytics, and to 
 - Every metric in a draft or active experiment has a `dif.track()` call with the exact same name.
 - You have a table of events from `dif events`, or the exact reason nothing arrived.
 
-If `dif` is not on the PATH, use `npx @dif.sh/cli` in place of `dif`. Never use `npx dif`. If `dif site` is an unknown command, the CLI is too old. Tell the person to update it, and use the fallbacks in this skill.
+If `dif` is not on the PATH, use `npx @dif.sh/cli` in place of `dif`. Never use `npx dif`. If `dif site` is an unknown command, the CLI is too old. Tell the person to update it, and use the fallbacks in this skill. If the CLI says `--unclaimed` is an unexpected argument, it is also too old. Tell the person to update it, then run the command again. Do not drop the flag to get past this.
 
 Add `--json` to every `dif site`, `dif events` and `dif auth` command. Branch on `ok` and `error`, never on `message`. Never ask the person to sign in before Step 7 shows numbers, unless a Step 2 fallback says to (`unclaimed_unavailable`, for example).
 
@@ -27,7 +27,7 @@ Add `--json` to every `dif site`, `dif events` and `dif auth` command. Branch on
 
 **Analytics-only path (no `dif/config.yaml`).** `dif site setup` and `dif site check` work without a workspace. `dif events` and `dif validate` need a workspace, so skip them.
 
-1. Run `dif auth status --json`. No login is needed. If `logged_in` is false, do not start a login: add `--unclaimed` to `dif site setup` in Step 2, and skip item 2. An unclaimed project has no `--project`.
+1. Run `dif auth status --json`. No login is needed. If `logged_in` is false, do not start a login: add `--unclaimed` to `dif site setup` in Step 2, and skip item 2. An unclaimed project has no `--project`. If `logged_in` is true, leave `--unclaimed` out of every command.
 2. Only when `logged_in` is true: run `dif site check --env live --json` with no `--project`. It fails with `needs_selection` and lists the login's projects. Ask the person which project, even if there is only one. Add `--project <slug>` to every `dif site` command after that. If the result has `unclaimed: true` instead, this folder has an unclaimed project: use no `--project`.
 3. Do Steps 1, 2, 3, 6, 7 and 8. In Step 3, the SDK and `events.url` notes do not apply unless the app already uses `@dif.sh/sdk`. In Step 7, skip items 2 and 3 and use only `dif site check`. In Step 8, report the `dif site check` counts in place of the table. Do not write `dif/tracking-plan.yaml`.
 
@@ -52,16 +52,16 @@ Find these before you change anything:
    dif site setup --env live --origin https://example.com --origin https://www.example.com --unclaimed --json
    dif site setup --env test --origin http://localhost:5173 --unclaimed --json
    ```
-   Use the dev server's real port. `--env test` takes only local origins. With no login, `--unclaimed` starts a project that has no account. With a login, the flag does nothing.
+   Use the dev server's real port. `--env test` takes only local origins. With no login, `--unclaimed` starts a project that has no account. With a login, the flag does nothing. Never pass `--unclaimed` with `--project`: that is a `usage` error.
 3. Use the key. The result has `key`, the full site key for that env. Site keys start `dif_site_live_` or `dif_site_test_`. The key in `dif/config.yaml` is a project key and starts `dif_pk_`. An older site key can start `dif_pk_`; use the `key` that the command gives. It goes only in the script tag's `data-key`. It is not the key in `dif/config.yaml` (`events.key`), and that is expected. The site key accepts only the origins on its list. The SDK sends tracks and exposures with the config key, so never change `dif/config.yaml`.
    - `--env live`: `key` is public. Put it in `data-key`, and commit it.
    - `--env test`: put `key` in a file only your dev server reads, for example `.env.development.local` for Vite or Next.js. A production build never reads that file. First run `git check-ignore <file>`. If it prints nothing, add the file to `.gitignore` and tell the person. Use the key for `data-key` locally. Never commit it.
    - Only when `key` is `null`: ask the person to copy the key for that env from Settings → Site in dif analytics. Use the key they give you the same way.
    - Never guess a key or build one.
-4. When the result has `unclaimed: true`: the project has no account yet. Keep `claim_url` for Step 8. Do not write it to any file. The live `key` is still public and goes in `data-key`.
-5. On `needs_selection`, ask the person which project, then run again with `--project <slug>`. With a login and no `dif/` workspace, every `dif site` command needs `--project <slug>`. An unclaimed project has no `--project`.
+4. When the result has `unclaimed: true`: the project has no account yet. Keep `claim_url` for Step 8. Do not write it to any file. The live `key` is still public and goes in `data-key`. If `created` is true and the code already has a `data-key` for that env, this is a new project: the CLI no longer has the entry for the earlier one. Replace `data-key` with the new `key`. Tell the person that the earlier project and its claim link are separate from this one. If the person still has the earlier claim link, they can set its token as `DIF_CLAIM_TOKEN` in the environment in place of a new project. Never put it in a file in the repo.
+5. On `needs_selection`, ask the person which project, then run again with `--project <slug>` and without `--unclaimed`. With a login and no `dif/` workspace, every `dif site` command needs `--project <slug>`. An unclaimed project has no `--project`.
 6. Fallbacks:
-   - `not_logged_in`: the `--unclaimed` flag is missing. Add it to `dif site setup` and run again. From `dif site check`, do item 2 first.
+   - `not_logged_in`: the `--unclaimed` flag is missing. Add it to `dif site setup` and run again. From `dif site check`, do item 2 first. From `dif site claim`, use Steps 1 to 3 of the `dif-connect-cloud` skill, then its Step 3b.
    - `unclaimed_unavailable`: dif analytics cannot start a project with no account right now. Use Steps 1 to 3 of the `dif-connect-cloud` skill, then run the command without the flag.
    - `claim_token_invalid`: the unclaimed project is gone. It was deleted after 30 days, or the token is wrong. Tell the person. Run `dif site setup --unclaimed` again, and replace `data-key` with the new `key`.
    - `already_claimed`: someone claimed the project. Run `dif auth status --json`. If `logged_in` is false, use Steps 1 to 3 of the `dif-connect-cloud` skill. Then run the command again.
@@ -69,7 +69,7 @@ Find these before you change anything:
    - `missing_scope`: the login is from before this feature. Run `dif auth status --json`. If `source` is `env`, the token comes from `DIF_TOKEN`: ask the person to replace it with a new token, and stop. Otherwise do Steps 2 and 3 of `dif-connect-cloud` (skip Step 1), then come back and run the same command again. Try again at most once.
    - `forbidden`: this login lacks the role or scope. Tell the person, and stop this step.
    - `project_not_found`: the slug is wrong, or this login cannot see the project. Ask the person for the right slug.
-   - `usage` or `bad_request`: an origin is not valid, or a test origin is not local. Fix the list and run again.
+   - `usage` or `bad_request`: an origin is not valid, or a test origin is not local. Fix the list and run again. Or `--unclaimed` was passed with `--project`: drop `--unclaimed`.
    - `not_project_manager`: tell the person an owner or admin must do this. Give them the origin list.
    - `site_analytics_unavailable`: site analytics is not on for this project yet. Skip Step 3 and the site part of Step 7. Product events still work.
    - `rate_limited`: wait `retry_after` seconds, then run the same command once more. If it fails again, tell the person. When `dif site setup --unclaimed` with no login gets it, too many new projects came from this address: do not wait, and do as for `unclaimed_unavailable`.
@@ -194,7 +194,7 @@ Tell the person:
 
 - What you changed, by file.
 - The table from Step 7.
-- When the project is unclaimed: give the page view count, the `claim_url`, the date in `claim.ingest_until` and the 10,000-event limit. Tell the person: open the link to see the numbers, sign in there to claim the project, and keep the link private. If they prefer the terminal: `dif auth login`, then `dif site claim`. If `claim.state` is `over_cap` or `expired`, say that events stopped and that a claim turns them back on. When the project is claimed and `dif site check --env live` shows events: give the page view count and the `dashboard_url` from its result, and tell them to open it.
+- When the project is unclaimed: give the page view count, the `claim_url`, the date in `claim.ingest_until` and the 10,000-event limit. Tell the person: open the link to see the numbers, sign in there to claim the project, and keep the link private. If they prefer the terminal: `dif auth login`, then `dif site claim`. If they ask you to claim from the terminal, use Steps 1 to 3 of the `dif-connect-cloud` skill for the login, then its Step 3b. If `claim.state` is `over_cap` or `expired`, say that events stopped and that a claim turns them back on. Also give the date in `claim.delete_after`: the project is deleted then if nobody claims it. When the project is claimed and `dif site check --env live` shows events: give the page view count and the `dashboard_url` from its result, and tell them to open it.
 - What is left for them: deploy, a consent decision if there is no CMP, and any dashboard step from Step 2.
 
 If there is no CMP, add: "dif analytics uses no cookies, but reading screen size and language may still need consent under ePrivacy rules in the EU. Decide whether you need a consent banner. If you add one, I can wire `dif.consent()` to it."
