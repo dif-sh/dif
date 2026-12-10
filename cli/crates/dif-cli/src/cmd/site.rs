@@ -173,7 +173,7 @@ fn setup_or_check(verb: Verb, project: Option<&str>, ctx: &Ctx) -> Result<Value,
     let wants_unclaimed = matches!(verb, Verb::Setup(a) if a.unclaimed);
     if project.is_none() {
         if let Some(claim) = ctx.store.find(ctx.folder) {
-            match on_unclaimed(verb, &claim, ctx) {
+            match on_unclaimed(verb, &claim, logged_in, ctx) {
                 // The project is now in an org. The login applies.
                 Err(f) if f.code == "already_claimed" && logged_in => {}
                 other => return other,
@@ -225,11 +225,20 @@ fn no_rate_limit(a: &SetupArgs) -> Result<(), Failure> {
 }
 
 /// Run the verb with the claim token. Drop a dead token.
-fn on_unclaimed(verb: Verb, claim: &Claim, ctx: &Ctx) -> Result<Value, Failure> {
+fn on_unclaimed(verb: Verb, claim: &Claim, logged_in: bool, ctx: &Ctx) -> Result<Value, Failure> {
+    let client = Client::new(&ctx.store.cloud_url, Some(claim.token.clone()));
     if let Verb::Setup(a) = verb {
+        if a.rate_limit.is_some() && logged_in {
+            // After a claim on the web, the login can set the limit.
+            let path = format!("{UNCLAIMED_SITE}/install-check?env={}", a.env.as_str());
+            if let Err(e) = client.get(&path) {
+                if matches!(e.code(), Some("already_claimed" | "claim_token_invalid")) {
+                    return Err(claim_failure(e.into_failure(), claim, ctx.store));
+                }
+            }
+        }
         no_rate_limit(a)?;
     }
-    let client = Client::new(&ctx.store.cloud_url, Some(claim.token.clone()));
     let result = match verb {
         Verb::Setup(a) => {
             setup_body(a).and_then(|body| client.post(&format!("{UNCLAIMED_SITE}/setup"), &body))
@@ -1410,6 +1419,39 @@ mod tests {
         );
         assert_eq!(usage(f), ("usage", 2));
         assert!(server.paths().is_empty());
+    }
+
+    #[test]
+    fn rate_limit_with_a_login_asks_if_the_project_was_claimed() {
+        let cmd = SiteCommand::Setup(SetupArgs {
+            rate_limit: Some(100),
+            ..setup_args(vec!["https://example.com".into()])
+        });
+        let probe = "/v1/cli/unclaimed/site/install-check?env=live";
+
+        let server = unclaimed_server();
+        let world = World::new(&server).logged_in().with_entry(TOKEN);
+        let f = world.run(&cmd).unwrap_err();
+        assert_eq!(usage(f), ("usage", 2));
+        assert!(world.has_entry());
+        assert_eq!(server.paths(), [probe]);
+
+        let server = fail_server(
+            410,
+            r#"{"error":"already_claimed","hint":"dif auth login"}"#,
+        );
+        let world = World::new(&server).logged_in().with_entry(TOKEN);
+        // The login path runs next and asks for the slug.
+        let f = world.run(&cmd).unwrap_err();
+        assert_eq!(f.code, "needs_selection");
+        assert!(!world.has_entry());
+        assert_eq!(server.paths(), [probe, "/v1/cli/projects"]);
+
+        let server = fail_server(401, r#"{"error":"claim_token_invalid"}"#);
+        let world = World::new(&server).logged_in().with_entry(TOKEN);
+        let f = world.run(&cmd).unwrap_err();
+        assert_eq!((f.code, f.exit), ("claim_token_invalid", 2));
+        assert!(!world.has_entry());
     }
 
     #[test]

@@ -34,6 +34,7 @@ console     = "0.16"
 cliclack    = "0.5"
 # rustls only: no native-tls, no openssl.
 ureq        = { version = "3", default-features = false, features = ["rustls"] }
+fd-lock     = "4"
 
 # Internal crate refs
 dif-core    = { path = "crates/dif-core", version = "0.13.0" }

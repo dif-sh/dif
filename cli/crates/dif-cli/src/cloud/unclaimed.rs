@@ -1,8 +1,9 @@
 //! Claim tokens of unclaimed projects, one per cloud URL and folder.
 
-use super::credentials::{load, write_private};
+use super::credentials::{create_private_dir, write_private};
 use super::CloudEnv;
 use serde::{Deserialize, Serialize};
+use std::io;
 use std::path::{Path, PathBuf};
 
 const UNCLAIMED_FILE: &str = "unclaimed.json";
@@ -55,20 +56,55 @@ impl Store {
         }
     }
 
-    fn entries(&self) -> Vec<Entry> {
-        self.path
-            .as_deref()
-            .and_then(load::<Vec<Entry>>)
-            .unwrap_or_default()
-    }
-
-    fn write(&self, entries: &[Entry]) -> std::io::Result<()> {
-        let path = self.path.as_ref().ok_or_else(|| {
-            std::io::Error::new(
-                std::io::ErrorKind::NotFound,
+    fn file(&self) -> io::Result<&Path> {
+        self.path.as_deref().ok_or_else(|| {
+            io::Error::new(
+                io::ErrorKind::NotFound,
                 "no config directory: set HOME or XDG_CONFIG_HOME",
             )
-        })?;
+        })
+    }
+
+    /// A bad file is an error, not an empty list.
+    /// A write of an empty list loses every token.
+    fn entries(&self) -> io::Result<Vec<Entry>> {
+        let Some(path) = &self.path else {
+            return Ok(Vec::new());
+        };
+        let text = match std::fs::read_to_string(path) {
+            Ok(text) => text,
+            Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
+            Err(e) => return Err(e),
+        };
+        // The serde message can quote a token. Give the place only.
+        serde_json::from_str(&text).map_err(|e| {
+            io::Error::new(
+                io::ErrorKind::InvalidData,
+                format!(
+                    "{} does not parse at line {}, column {}; fix or remove it",
+                    path.display(),
+                    e.line(),
+                    e.column()
+                ),
+            )
+        })
+    }
+
+    /// Change the list while no other dif process does.
+    fn update(&self, change: impl FnOnce(&mut Vec<Entry>) -> bool) -> io::Result<()> {
+        let path = self.file()?;
+        create_private_dir(path)?;
+        let lock = std::fs::OpenOptions::new()
+            .write(true)
+            .create(true)
+            .truncate(false)
+            .open(path.with_extension("lock"))?;
+        let mut lock = fd_lock::RwLock::new(lock);
+        let _guard = lock.write()?;
+        let mut entries = self.entries()?;
+        if !change(&mut entries) {
+            return Ok(());
+        }
         write_private(path, &entries)
     }
 
@@ -78,7 +114,11 @@ impl Store {
 
     /// `DIF_CLAIM_TOKEN` wins over the stored entry.
     pub fn find(&self, root: &Path) -> Option<Claim> {
-        let stored = self.entries().into_iter().find(|e| self.matches(e, root));
+        let stored = self
+            .entries()
+            .unwrap_or_default()
+            .into_iter()
+            .find(|e| self.matches(e, root));
         if let Some(token) = &self.env_token {
             return Some(Claim {
                 claim_url: format!("{}/claim/{token}", self.cloud_url),
@@ -97,25 +137,25 @@ impl Store {
 
     /// A folder has one entry per cloud URL.
     /// A new entry replaces the old one.
-    pub fn save(&self, entry: Entry) -> std::io::Result<()> {
-        let mut entries = self.entries();
-        entries.retain(|e| !self.matches(e, Path::new(&entry.root)));
-        entries.push(entry);
-        self.write(&entries)
+    pub fn save(&self, entry: Entry) -> io::Result<()> {
+        self.update(|entries| {
+            entries.retain(|e| !self.matches(e, Path::new(&entry.root)));
+            entries.push(entry);
+            true
+        })
     }
 
     /// Drop the entries that hold a dead token.
-    pub fn remove(&self, token: &str) -> std::io::Result<()> {
-        let entries = self.entries();
-        let kept: Vec<Entry> = entries
-            .iter()
-            .filter(|e| e.claim_token != token)
-            .cloned()
-            .collect();
-        if kept.len() == entries.len() {
+    pub fn remove(&self, token: &str) -> io::Result<()> {
+        // A lock needs the config dir. Do not make it for nothing.
+        if !self.path.as_deref().is_some_and(Path::exists) {
             return Ok(());
         }
-        self.write(&kept)
+        self.update(|entries| {
+            let before = entries.len();
+            entries.retain(|e| e.claim_token != token);
+            entries.len() != before
+        })
     }
 }
 
@@ -139,7 +179,8 @@ pub fn is_claim_token(s: &str) -> bool {
 /// else the git top level, else `cwd`.
 pub fn folder_root(cwd: &Path) -> PathBuf {
     dif_core::workspace::find_workspace_root(cwd)
-        .or_else(|| git_top_level(cwd))
+        // Git prints another form of the path on Windows.
+        .or_else(|| git_top_level(cwd).and_then(|top| top.canonicalize().ok()))
         .or_else(|| cwd.canonicalize().ok())
         .unwrap_or_else(|| cwd.to_path_buf())
 }
@@ -235,7 +276,7 @@ pub mod tests {
 
         assert_eq!(store.find(&a).unwrap().token, OTHER_TOKEN);
         assert_eq!(store.find(&b).unwrap().token, TOKEN);
-        assert_eq!(store.entries().len(), 2);
+        assert_eq!(store.entries().unwrap().len(), 2);
     }
 
     #[test]
@@ -287,6 +328,45 @@ pub mod tests {
         let tmp = tempfile::tempdir().unwrap();
         store_in(tmp.path(), CLOUD).remove(TOKEN).unwrap();
         assert!(!tmp.path().join("dif").exists());
+    }
+
+    #[test]
+    fn parallel_saves_keep_every_entry() {
+        let tmp = tempfile::tempdir().unwrap();
+        let store = store_in(tmp.path(), CLOUD);
+        let roots: Vec<PathBuf> = (0..8).map(|i| tmp.path().join(i.to_string())).collect();
+        std::thread::scope(|s| {
+            for root in &roots {
+                let store = &store;
+                s.spawn(move || store.save(entry(CLOUD, root, TOKEN)).unwrap());
+            }
+        });
+        for root in &roots {
+            assert!(store.find(root).is_some(), "{}", root.display());
+        }
+    }
+
+    #[test]
+    fn a_file_that_does_not_parse_is_kept() {
+        let tmp = tempfile::tempdir().unwrap();
+        let store = store_in(tmp.path(), CLOUD);
+        let path = store.path.clone().unwrap();
+        store.save(entry(CLOUD, tmp.path(), TOKEN)).unwrap();
+        let whole = std::fs::read_to_string(&path).unwrap();
+        for bad in [
+            &whole[..whole.len() / 2],
+            &whole.replace("\"project\"", "\"slug\""),
+        ] {
+            std::fs::write(&path, bad).unwrap();
+            assert_eq!(store.find(tmp.path()), None);
+
+            let other = tmp.path().join("other");
+            let err = store.save(entry(CLOUD, &other, OTHER_TOKEN)).unwrap_err();
+            assert_eq!(err.kind(), std::io::ErrorKind::InvalidData);
+            assert!(!err.to_string().contains(TOKEN), "{err}");
+            assert!(store.remove(TOKEN).is_err());
+            assert_eq!(std::fs::read_to_string(&path).unwrap(), bad);
+        }
     }
 
     #[cfg(unix)]
