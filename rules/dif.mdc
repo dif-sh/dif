@@ -10,6 +10,8 @@ This project uses dif analytics (https://www.dif.sh): analytics first, then feat
 
 Read this file first. For setup and workflow detail use the skills in .agents/skills/dif-*/ (or .claude/skills/dif-*/). `dif init` installs them.
 
+Page views need no dif account. Do not ask for a login before `dif site check` shows numbers.
+
 # Start with analytics
 
 dif analytics is how this repo measures what ships. Add it and read it before you touch flags or experiments.
@@ -55,6 +57,9 @@ dif build                                 compile to dif/generated/client.ts + d
 dif results <experiment> [--json]         read lift, interval, sample size and verdict from dif analytics
 dif qa --user <id>                        trace a user's assignment chain
 dif conclude <id> --decision "<text>"     one step: archive + fill Decision + append surface Learning
+dif site setup --env live --origin <origin> --unclaimed
+                                          turn on page views with no account; prints the site key and a claim link
+dif site claim                            after `dif auth login`, move the unclaimed project into your org
 dif scaffold-audiences                    write the starter audience resolvers (locale, device_type)
 
 # Validation error codes

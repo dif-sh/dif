@@ -1,6 +1,6 @@
 ---
 name: dif-connect-cloud
-description: Connect a dif.sh workspace to dif analytics from the terminal. Signs the dif CLI in with a code the person approves in the browser, links or creates the dif analytics project, writes its publishable key into dif/config.yaml, shows the GitHub App install link and runs dif build. Use when the user wants to connect, link or set up dif analytics, log in or sign up to dif, send events to dif analytics, or mentions dif cloud, dif auth login, dif connect or needs_selection.
+description: Connect a dif.sh workspace to dif analytics from the terminal. Signs the dif CLI in with a code the person approves in the browser, links or creates the dif analytics project, writes its publishable key into dif/config.yaml, shows the GitHub App install link and runs dif build. Use when the user wants to connect, link or set up dif analytics, log in or sign up to dif, send events to dif analytics, or mentions dif cloud, dif auth login, dif connect or needs_selection, or wants to claim a project that was started with no account.
 ---
 
 # Connecting to dif analytics
@@ -48,7 +48,7 @@ If the person is at a terminal and prefers it, they can run `dif auth login` the
 dif auth login --resume --json
 ```
 
-- `"status": "logged_in"`: go to Step 4.
+- `"status": "logged_in"`: go to Step 4. If the result has `next: "dif site claim"`, go to Step 3b first.
 - `authorization_pending`: the person has not approved yet. Run the same command again. The CLI keeps the code.
 - `access_denied`: the person clicked Deny. Stop and tell them.
 - `expired_token`: the code expired. Stop and tell them. Start again at Step 2 only if they ask.
@@ -57,13 +57,25 @@ dif auth login --resume --json
 
 The command waits up to 600 seconds. If your shell stops long commands, add `--timeout 60` and repeat on `authorization_pending`.
 
+## Step 3b. Claim an unclaimed project
+
+If the login result has `next: "dif site claim"`, or `dif connect --json` fails with `needs_selection` and an `unclaimed` field, this folder has a project that was started with no account. Run:
+
+```sh
+dif site claim --json
+```
+
+- `ok`: run `dif connect --project <slug> --json` with the `project.slug` it returns, then go to Step 5. With no `dif/` workspace the result has no `next`: show `dashboard_url` and stop.
+- `org_required`: ask the person which org, and add `--org <slug>`.
+- `no_org`: show `create_url`, or tell the person to open the claim link, where they can make an org.
+
 ## Step 4. Connect the workspace
 
 ```sh
 dif connect --json
 ```
 
-On `ok: true`, go to Step 5. On `needs_selection`, the response lists `orgs` and `projects`. Show them to the person and ask for one of these:
+On `ok: true`, go to Step 5. On `needs_selection` with an `unclaimed` field, go to Step 3b. On any other `needs_selection`, the response lists `orgs` and `projects`. Show them to the person and ask for one of these:
 
 - **An existing project.** Run `dif connect --project <slug> --json`.
 - **A new project.** Run `dif connect --create --json`. Add `--name <name>` for a name other than the folder name.
@@ -98,6 +110,10 @@ To send page views and product events, use the dif-setup-analytics skill next.
 | `org_not_found`, `project_not_found` | The slug is wrong. Run `dif connect --json` with no flags to get the lists again. |
 | `no_org` | This login has no org, so it cannot create a project. Do not retry. Show the person `invitations`, if any, and ask them to pick one: **join** an org (an org owner or admin invites them, and they accept the invitation in dif analytics), or **create** an org at `create_url`. Then run `dif auth login` again if they changed accounts, and run `dif connect --create --json`. Or ask for a `dif_pk_…` key and run `dif connect --key <key>`. |
 | `org_required` | This login can create projects in more than one org. Show `orgs` and ask the person to pick one. Run `dif connect --create --org <slug> --json`. |
+| `no_unclaimed_project` | `dif site claim` found no unclaimed project for this folder. There is nothing to claim. Go to Step 4. |
+| `claim_token_invalid` | The unclaimed project is gone. It was deleted after 30 days, or the token is wrong. The CLI removed its entry. Tell the person, then go to Step 4. For page views, run the dif-setup-analytics skill again; the site key changes. |
+| `already_claimed` | Someone claimed the project, for example on the claim page. The CLI removed its entry. Go to Step 4 and let the person pick the project. |
+| `org_not_eligible` | That org cannot hold site analytics. Tell the person and show `message`. They can pick another org with `--org <slug>`, or open the claim link and make an org there. |
 | `no_workspace` | There is no `dif/` folder here. Run `dif init` first. |
 | `bad_request`, `usage` (exit 2) | dif analytics or the CLI refused a value, such as a slug that is not letters, digits and `-`. Read `message`, fix the value and run again once. |
 | `rate_limited` | Wait `retry_after` seconds, then try once more. |
@@ -107,6 +123,7 @@ To send page views and product events, use the dif-setup-analytics skill next.
 ## Rules
 
 - Never print, ask for or write a token. The CLI keeps it in `~/.config/dif/credentials.json`.
+- Never write a `dif_claim_` token or `claim_url` to a file in the repo, a commit message, a pull request or an issue. Show it only to the person. For an unclaimed project, `dashboard_url` is the same link.
 - Do not run `dif auth logout` unless the person asks.
 - Do not edit the `events:` block by hand. `dif connect` writes it.
 - Keep `DIF_CLOUD_URL` if the person set it. It points the CLI at a local or self-hosted dif analytics.

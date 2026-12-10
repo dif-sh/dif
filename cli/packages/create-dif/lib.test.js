@@ -120,13 +120,27 @@ test("agentReport lists next steps with the manager's exec", () => {
   assert.deepEqual(report.init, { ok: true });
   assert.equal(report.docs_url, "https://dif.sh/docs");
   assert.deepEqual(
-    report.next_steps.map((s) => s.command),
+    report.next_steps.map((s) => [s.id, s.command, s.skill]),
     [
-      "pnpm exec dif auth login",
-      "pnpm exec dif connect --create --json",
-      "pnpm exec dif site setup",
+      [
+        "site",
+        "pnpm exec dif site setup --env live --origin <https://your-site> --unclaimed",
+        "dif-setup-analytics",
+      ],
+      ["check", "pnpm exec dif site check --env live --wait 60", "dif-setup-analytics"],
+      ["claim", "pnpm exec dif site claim", "dif-setup-analytics"],
+      ["connect", "pnpm exec dif connect --project <slug>", "dif-connect-cloud"],
     ],
   );
+});
+
+test("agentReport asks for no login before the first numbers", () => {
+  const { next_steps, note } = agentReport({ pm: "npm", exit: 0 });
+  const claim = next_steps.findIndex((s) => s.id === "claim");
+  assert.ok(claim > 0);
+  for (const step of next_steps.slice(0, claim)) assert.doesNotMatch(step.command, /auth login/);
+  assert.match(note, /Do not ask the person to sign in before the first numbers\./);
+  assert.match(note, /Never write claim_url or a dif_claim_ token/);
 });
 
 test("agentReport on a failed step has no next steps", () => {
