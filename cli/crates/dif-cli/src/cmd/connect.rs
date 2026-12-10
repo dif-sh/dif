@@ -7,6 +7,7 @@
 
 use super::project::{check_slug, detect_github_repo, list_projects, needs_selection};
 use super::{validate_publishable_key, CmdError};
+use crate::cloud::unclaimed::{Claim, Store};
 use crate::cloud::{rejected, ApiError, Client, CloudEnv, Failure, DEFAULT_CLOUD_URL};
 use clap::Args as ClapArgs;
 use console::{style, Term};
@@ -100,9 +101,16 @@ pub fn run(args: Args, json: bool) -> Result<ExitCode, CmdError> {
                 project_type: workspace.config.project_type.clone().unwrap_or_default(),
                 ..args.clone()
             };
+            let claim = Store::from_process(&env).find(&workspace.root);
+            if args.create && claim.is_some() {
+                eprintln!(
+                    "note: this folder has an unclaimed project; \
+                     --create makes a new one, dif site claim keeps the old one"
+                );
+            }
             match link_project(&workspace.root, &args, &env, interactive, &folder) {
                 Ok(l) => (l.key.clone(), Some(l)),
-                Err(f) => return Ok(f.report(json)),
+                Err(f) => return Ok(with_unclaimed(f, &args, claim.as_ref()).report(json)),
             }
         }
     };
@@ -126,6 +134,19 @@ pub fn run(args: Args, json: bool) -> Result<ExitCode, CmdError> {
 
     report_success(switched_from_custom, link.as_ref(), json);
     Ok(ExitCode::from(0))
+}
+
+/// Connect never claims a project. It only names the command.
+fn with_unclaimed(f: Failure, args: &Args, claim: Option<&Claim>) -> Failure {
+    let Some(claim) = claim else { return f };
+    if f.code != "needs_selection" || args.create {
+        return f;
+    }
+    let mut f = f.with("unclaimed", json!({ "project": claim.project }));
+    f.message = "choose a project: pass --project <slug> or --create, \
+                 or run dif site claim to keep this folder's unclaimed project"
+        .into();
+    f
 }
 
 /// The `events.url` to write. `None` keeps the current line.
@@ -196,7 +217,7 @@ pub(crate) fn link_project(
         let projects = list_projects(&client, None).map_err(fail)?;
         if projects.is_empty() {
             let create_url = format!("{}/orgs/new", session.cloud_url.trim_end_matches('/'));
-            return Err(no_org(&create_url));
+            return Err(no_org(&create_url, CREATE_AFTER_ORG));
         }
         projects
     } else {
@@ -260,8 +281,12 @@ pub(crate) fn link_project(
             let resp = client
                 .post("/v1/cli/projects", &body)
                 .map_err(|e| match e {
-                    _ if e.code() == Some("no_org") => server_no_org(&e, &session.cloud_url),
-                    _ if e.code() == Some("org_required") => org_required(&e),
+                    _ if e.code() == Some("no_org") => {
+                        server_no_org(&e, &session.cloud_url, CREATE_AFTER_ORG)
+                    }
+                    _ if e.code() == Some("org_required") => {
+                        org_required(&e, "pass --org <slug> with --create")
+                    }
                     ApiError::Status { status: 404, .. } => Failure::new(
                         "org_not_found",
                         2,
@@ -314,37 +339,39 @@ pub(crate) fn project_label(org: &str, slug: &str) -> String {
     }
 }
 
-fn no_org(create_url: &str) -> Failure {
+const CREATE_AFTER_ORG: &str = "; then run dif connect --create";
+
+/// `then` ends the message with the next step.
+fn no_org(create_url: &str, then: &str) -> Failure {
     Failure::new(
         "no_org",
         2,
         format!(
             "your dif.sh login has no org; \
              ask an org owner or admin to invite you, accept the invitation, \
-             or create an org at {create_url}; \
-             then run dif connect --create"
+             or create an org at {create_url}{then}"
         ),
     )
     .with("create_url", json!(create_url))
 }
 
-fn server_no_org(e: &ApiError, cloud_url: &str) -> Failure {
+pub(crate) fn server_no_org(e: &ApiError, cloud_url: &str, then: &str) -> Failure {
     let create_url = e
         .field("create_url")
         .and_then(Value::as_str)
         .unwrap_or(cloud_url);
-    let f = no_org(create_url);
+    let f = no_org(create_url, then);
     match e.field("invitations") {
         Some(inv) => f.with("invitations", inv.clone()),
         None => f,
     }
 }
 
-fn org_required(e: &ApiError) -> Failure {
+pub(crate) fn org_required(e: &ApiError, fix: &str) -> Failure {
     let f = Failure::new(
         "org_required",
         2,
-        "this login is in more than one org; pass --org <slug> with --create",
+        format!("this login is in more than one org; {fix}"),
     );
     f.with(
         "orgs",
@@ -671,6 +698,36 @@ mod tests {
         let f = link_project(tmp.path(), &a, &env, false, "shop").unwrap_err();
         assert_eq!((f.code, f.exit), ("org_required", 2));
         assert_eq!(f.to_json()["orgs"][0]["slug"], "a");
+    }
+
+    #[test]
+    fn needs_selection_names_the_unclaimed_project_of_the_folder() {
+        let claim = Claim {
+            token: "dif_claim_x".into(),
+            claim_url: "https://cloud.dif.sh/claim/dif_claim_x".into(),
+            project: Some("u-k3j9x2m4qa".into()),
+        };
+        let selection = || needs_selection(&[], &[], "choose a project");
+        let plain = selection().to_json();
+
+        let f = with_unclaimed(selection(), &args(), Some(&claim));
+        assert_eq!(f.code, "needs_selection");
+        assert_eq!(
+            f.to_json()["unclaimed"],
+            json!({ "project": "u-k3j9x2m4qa" })
+        );
+        assert!(f.message.contains("dif site claim"), "{}", f.message);
+
+        assert_eq!(with_unclaimed(selection(), &args(), None).to_json(), plain);
+        let create = Args {
+            create: true,
+            ..args()
+        };
+        let f = with_unclaimed(selection(), &create, Some(&claim));
+        assert_eq!(f.to_json(), plain);
+        let other = Failure::new("not_logged_in", 2, "run dif auth login");
+        let f = with_unclaimed(other, &args(), Some(&claim));
+        assert!(f.to_json().get("unclaimed").is_none());
     }
 
     #[test]

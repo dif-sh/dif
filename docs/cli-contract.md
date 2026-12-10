@@ -56,6 +56,7 @@ Branch on `error`, not on the exit-code number. Treat any non-zero exit as failu
 |---|---|
 | `DIF_TOKEN` | Used only when it holds a `dif_cli_…` token; then it wins over the credentials file. Any other value (for example a `dif_pat_` read token for MCP) is ignored with a note on stderr. `dif auth logout` doesn't delete or revoke it. |
 | `DIF_CLOUD_URL` | Cloud base URL. The default is `https://cloud.dif.sh`. |
+| `DIF_CLAIM_TOKEN` | A `dif_claim_…` token for this folder's unclaimed project. It wins over the stored entry. For sandboxes that do not keep the config dir. |
 
 **Local-only commands** (`init`, `new`, `validate`, `build`, `qa`, `conclude`, `scaffold-audiences`, `connect --key`) **never** make network calls and never need login. The one exception is opt-in: `dif conclude --results` reads the data source (section 9).
 
@@ -382,6 +383,126 @@ Scope: `events:read`.
 
 **Shared auth errors:** `unauthorized` (401: a missing, malformed, revoked or expired token) and `forbidden` (403). The CLI maps them to `token_invalid` and `forbidden`.
 
+### Unclaimed projects: `/v1/cli/unclaimed`
+
+`POST /v1/cli/unclaimed` has no auth and is rate-limited per address. The other routes take `Authorization: Bearer dif_claim_…`, except `POST /v1/cli/unclaimed/claim`, which takes `Bearer dif_cli_…` (scope `project:create`) and the claim token in the body.
+
+Errors on these routes have the shape `{ "error": "<code>", "message": "…", "hint"?: "…" }`.
+
+Several answers carry the `claim` object:
+
+```json
+{
+  "state": "open",
+  "events_used": 41,
+  "events_limit": 10000,
+  "ingest_until": "2026-12-17T18:04:00Z",
+  "delete_after": "2027-01-09T18:04:00Z"
+}
+```
+
+`claim.state` is `open`, `over_cap` or `expired`. `claim.events_used` can be `null`. A consumer must not read `null` as zero.
+
+#### `POST /v1/cli/unclaimed`
+No auth. It makes an unclaimed project and its site key. The claim token is sent once.
+
+```json
+// request
+{ "env": "live", "allowed_origins": ["https://example.com"], "name": "my-app", "client_name": "dif", "client_version": "0.14.0" }
+// 201
+{
+  "project": "u-k3j9x2m4qa",
+  "name": "my-app",
+  "claim_token": "dif_claim_…",
+  "claim_url": "https://cloud.dif.sh/claim/dif_claim_…",
+  "claim": { "state": "open", "events_used": 0, "events_limit": 10000, "ingest_until": "…", "delete_after": "…" },
+  "site": { "env": "live", "prefix": "0123abcd", "key": "dif_site_live_0123abcd_…", "allowed_origins": ["https://example.com"], "rate_limit_per_min": 300, "enabled": true }
+}
+```
+
+`env` and `allowed_origins` follow the rules of `POST /v1/cli/projects/:slug/site/setup`. At least one origin is required. `name` is optional: at most 64 characters from `[A-Za-z0-9 ._-]`. `client_name` is required and `client_version` is optional. The body has no hostname, no email, no repo name and no user id. `site` is the object that the logged-in setup route returns.
+
+| Status | `error` | When |
+|---|---|---|
+| 400 | `bad_request` | A bad body, origin or name. `hint` names the field. |
+| 403 | `site_analytics_unavailable` | Site analytics is not on for this server. |
+| 429 | `rate_limited` | Too many creates from this address. `Retry-After` is set. |
+| 503 | `unclaimed_unavailable` | The feature is off, or the server holds too many unclaimed projects. Use the login path. |
+| 503 | `service_unavailable` | A short outage. |
+
+#### Claim-token routes
+Auth: `Authorization: Bearer dif_claim_…`. These errors apply to all four:
+
+| Status | `error` | When |
+|---|---|---|
+| 401 | `claim_token_invalid` | A missing, malformed or unknown token. Also after the project was deleted. |
+| 410 | `already_claimed` | The project was claimed. The answer does not name the new slug. |
+
+`POST /v1/cli/unclaimed/site/setup`
+
+```json
+// request
+{ "env": "test", "allowed_origins": ["http://localhost:5173"], "replace": false }
+// 200
+{ "env": "test", "prefix": "89abcdef", "key": "dif_site_test_89abcdef_…", "allowed_origins": ["http://localhost:5173"], "rate_limit_per_min": 300, "enabled": true,
+  "claim": { … } }
+```
+
+The rules and errors are those of `POST /v1/cli/projects/:slug/site/setup`, with two differences: `rate_limit_per_min` is not accepted (400 `bad_request`, hint `rate_limit_per_min`), and no role check runs.
+
+`POST /v1/cli/unclaimed/site/install-check` takes `{ "env": "live" }` and answers 202 `{ "env", "window_ends_ms" }`.
+
+`GET /v1/cli/unclaimed/site/install-check?env=live` answers 200 with the install-check object of the logged-in route plus `claim`. Errors: `site_not_set_up` (409) and `bad_request` (400).
+
+`GET /v1/cli/unclaimed/preview` gives the read-only numbers for the claim page. The CLI does not call it.
+
+```json
+{
+  "project": "u-k3j9x2m4qa",
+  "name": "my-app",
+  "claim": { … },
+  "as_of_ms": 1765389871000,
+  "pageviews": { "last_hour": 3, "last_24h": 41, "last_7d": 120 },
+  "by_day": [{ "day": "2026-12-04", "pageviews": 0 }, { "day": "2026-12-10", "pageviews": 41 }],
+  "top_pages": [{ "path": "/", "pageviews": 30 }, { "path": "/pricing", "pageviews": 8 }],
+  "events": [{ "name": "$pageview", "count": 120, "last_seen_ms": 1765389600000, "builtin": true }],
+  "last_origin": "https://example.com"
+}
+```
+
+The data is live data only. `by_day` has 7 rows, in UTC. A part that cannot be read is `null`, never zero. When nothing can be read, the route answers 503 `service_unavailable`.
+
+#### `POST /v1/cli/unclaimed/claim`
+Auth: `Authorization: Bearer dif_cli_…`, scope `project:create`. It moves the project into an org. The claim token stops working.
+
+```json
+// request
+{ "claim_token": "dif_claim_…", "org": "acme", "name": "my-app" }
+// 200
+{
+  "slug": "my-app",
+  "name": "my-app",
+  "org": { "slug": "acme", "name": "Acme" },
+  "dashboard_url": "https://cloud.dif.sh/my-app",
+  "project_key": "dif_pk_live_…",
+  "repo": { "status": "unlinked", "github_install_url": "…" }
+}
+```
+
+`org` and `name` are optional. With no `org`, the server uses the caller's only org.
+
+| Status | `error` | When |
+|---|---|---|
+| 401 | `unauthorized` | A bad `dif_cli_` token. |
+| 403 | `forbidden` | A missing scope, or the caller may not create projects in the org. |
+| 400 | `bad_request` | A bad body. |
+| 404 | `claim_token_invalid` | An unknown claim token. |
+| 410 | `already_claimed` | The project was claimed before. |
+| 404 | `org_not_found` | Also for an org the caller is not in. |
+| 400 | `org_required` | The caller can create projects in several orgs. The body has `orgs`. |
+| 409 | `no_org` | The caller has no org. The body has `create_url` and `invitations`. |
+| 409 | `org_not_eligible` | The org cannot hold site analytics. |
+
 ---
 
 ## 7. Recipe: the "Connect to dif analytics" step in skills and the initializer
@@ -395,15 +516,17 @@ Scope: `events:read`.
 
 The initializer can skip steps 2–3 and run `dif auth login` interactively with `stdio: inherit`.
 
+To start with no account, see section 10.
+
 ---
 
 ## 8. `dif site` and `dif events`
 
-These are cloud verbs. They need a login (`dif auth login`). `dif events` also needs a `dif/` workspace; `dif site` does not. Each prints one JSON object with `--json` (section 1).
+These are cloud verbs. `dif events` needs a login and a `dif/` workspace. `dif site` needs no workspace. `dif site setup` and `dif site check` need a login, or an unclaimed project for this folder (section 10). Each prints one JSON object with `--json` (section 1).
 
 **Project slug.** `--project <slug>`, else the project whose `repo` matches the git remote, else the only project the login can see, else `needs_selection` (exit 2, same shape as section 5). Outside a `dif/` workspace, `dif site` takes only `--project <slug>`; without it, the result is `needs_selection` with the login's projects, even when there is one.
 
-### `dif site setup --env <live|test> --origin <origin>… [--rate-limit <n>] [--replace] [--project <slug>]`
+### `dif site setup --env <live|test> --origin <origin>… [--rate-limit <n>] [--replace] [--project <slug>] [--unclaimed]`
 `--origin` repeats, with at most 32 values. The CLI checks each origin before any request. Output is the route object plus `ok` and `project`. `key` is the full publishable key for `env`, or `null` for old keys whose text was not kept. In human mode the CLI prints it after the ✓ line. It never writes the key to a file.
 ```json
 { "ok": true, "project": "acme", "env": "live", "prefix": "0123abcd", "key": "dif_pk_live_0123abcd_…", "allowed_origins": ["https://example.com"], "rate_limit_per_min": 6000, "enabled": true }
@@ -463,6 +586,56 @@ The six new Cloud error codes are `missing_scope`, `not_project_manager`, `site_
 
 ---
 
+## 10. Unclaimed projects
+
+`dif site setup --unclaimed` with no login makes an unclaimed project: no account, no org. It takes events for 7 days or 10,000 events, whichever comes first, and is deleted after 30 days unless someone claims it. The CLI keeps its claim token in `$XDG_CONFIG_HOME/dif/unclaimed.json` (mode `0600`, format internal), per cloud URL and folder. The folder is the dif workspace root, else the git top level, else the current folder.
+
+While an entry matches the folder, `dif site setup` and `dif site check` use it, with or without a login, unless `--project` is given. With a login and no entry, `--unclaimed` does nothing. With no login and no entry, `dif site setup` without `--unclaimed` returns `not_logged_in`.
+
+Their JSON adds `unclaimed: true`, `claim` and `claim_url`; `dif site setup` also adds `created`. `created` is `false` when the entry was there before. For an unclaimed project `dashboard_url` equals `claim_url`. With `DIF_CLAIM_TOKEN` and no stored entry, `project` is `null`. `claim_url` is a secret until the claim: show it to the person, and never write it to a file in the repo, a commit, a pull request or an issue.
+
+```json
+{
+  "ok": true,
+  "project": "u-k3j9x2m4qa",
+  "env": "live", "prefix": "0123abcd", "key": "dif_site_live_0123abcd_…",
+  "allowed_origins": ["https://example.com"], "rate_limit_per_min": 300, "enabled": true,
+  "unclaimed": true,
+  "created": true,
+  "claim": { "state": "open", "events_used": 0, "events_limit": 10000, "ingest_until": "2026-12-17T18:04:00Z", "delete_after": "2027-01-09T18:04:00Z" },
+  "claim_url": "https://cloud.dif.sh/claim/dif_claim_…"
+}
+```
+
+`dif site claim [--org <slug>] [--name <name>]` needs a login. It moves the project into the org and prints `project`, `dashboard_url`, `repo` and, in a workspace, `next`. It does not write `dif/config.yaml`; `dif connect --project <slug>` does that.
+
+```json
+{
+  "ok": true,
+  "project": { "slug": "my-app", "name": "my-app", "org": "acme" },
+  "dashboard_url": "https://cloud.dif.sh/my-app",
+  "repo": { "status": "unlinked", "github_install_url": "…" },
+  "next": "dif connect --project my-app"
+}
+```
+
+`dif auth login` and `dif connect` never claim a project. When an entry matches the folder, the `dif auth login` success object adds `"next": "dif site claim"`, and the `needs_selection` failure of `dif connect` adds `"unclaimed": { "project": "u-…" }`.
+
+`dif events`, `dif results` and `dif connect` still need a login.
+
+| `error` | Exit | Where | When |
+|---|---|---|---|
+| `unclaimed_unavailable` | 1 | `site setup --unclaimed` | The server has the feature off, or holds too many unclaimed projects. Use `dif auth login`. |
+| `rate_limited` | 1 | `site setup --unclaimed` | Too many new projects from this address. `retry_after` is set. Or use `dif auth login`. |
+| `claim_token_invalid` | 2 | `site setup`, `site check`, `site claim` | The server does not know the token. The project was deleted after 30 days, or the token is wrong. The CLI removes the entry. Run `dif site setup --unclaimed` again; the site key changes. |
+| `already_claimed` | 2 | `site setup`, `site check`, `site claim` | The project was claimed. The CLI removes the entry. Run `dif auth login`. With a login, `site setup` and `site check` go on as for a logged-in call. |
+| `no_unclaimed_project` | 2 | `site claim` | No entry for this folder and no `DIF_CLAIM_TOKEN`. |
+| `org_not_eligible` | 1 | `site claim` | The org cannot hold site analytics. |
+| `not_logged_in`, `token_invalid`, `no_org`, `org_required`, `org_not_found`, `forbidden` | as in section 5 | `site claim` | Same meaning as for `dif connect --create`. `no_org` keeps `create_url` and `invitations`. |
+| `usage` | 2 | `site setup` | `--unclaimed` with `--project`; `--rate-limit` on an unclaimed project. |
+
+---
+
 ## Clarifications (2026-11-05, after the build)
 
 These tighten cases that v1 left open. None of them changes a name, a type or a documented meaning, so the version stays `cli-contract/1`.
@@ -479,3 +652,4 @@ These tighten cases that v1 left open. None of them changes a name, a type or a 
 - 2026-11-25: `dif site` works with no `dif/` workspace. It no longer returns `no_workspace` (section 8).
 - 2026-12-04: `dif site check` adds `dashboard_url`. It is additive under Change rule 1 (section 8).
 - 2026-12-04: the dif analytics additions of section 9 are additive under Change rule 1. `dif conclude` makes a network call only with the new `--results` flag (sections 1 and 9).
+- 2026-12-10: unclaimed projects (section 10), `--unclaimed`, `dif site claim`, `DIF_CLAIM_TOKEN`, the `/v1/cli/unclaimed` routes and their error codes are additive under Change rule 1. Without `--unclaimed`, a call with no login still returns `not_logged_in`.

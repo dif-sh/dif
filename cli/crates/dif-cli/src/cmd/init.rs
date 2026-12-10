@@ -236,7 +236,7 @@ fn reuse_existing_events(cwd: &Path, args: &mut Args) {
 }
 
 /// The project name for `cwd`. See [`choices::project_name`].
-fn project_name_in(cwd: &Path) -> String {
+pub(crate) fn project_name_in(cwd: &Path) -> String {
     let read = |name: &str| std::fs::read_to_string(cwd.join(name)).ok();
     choices::project_name(
         read(paths::CONFIG_FILE).as_deref(),
