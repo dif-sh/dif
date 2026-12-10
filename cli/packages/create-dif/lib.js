@@ -69,18 +69,29 @@ export function agentInitArgs(rest) {
 export function agentReport({ pm, exit, init = null, failed }) {
   const dif = (args) => execDifArgs(pm, args).join(" ");
   const steps = [
-    ["login", ["auth", "login"], "dif-connect-cloud", "Sign the CLI in. The person approves in the browser."],
-    [
-      "connect",
-      ["connect", "--create", "--json"],
-      "dif-connect-cloud",
-      "Create the project in the person's dif org. On no_org or org_required, follow the skill.",
-    ],
     [
       "site",
-      ["site", "setup"],
+      ["site", "setup", "--env", "live", "--origin", "<https://your-site>", "--unclaimed"],
       "dif-setup-analytics",
-      "Turn on page views and get the dif_site_ key for the script tag.",
+      "Turn on page views with no account. Gives the dif_site_ key for the script tag and a claim link. Replace the origin with the real one.",
+    ],
+    [
+      "check",
+      ["site", "check", "--env", "live", "--wait", "60"],
+      "dif-setup-analytics",
+      "After the tag is live, show the first page views and the claim link.",
+    ],
+    [
+      "claim",
+      ["site", "claim"],
+      "dif-setup-analytics",
+      "The person opens claim_url and signs in to claim the project. Or run dif auth login, then this command.",
+    ],
+    [
+      "connect",
+      ["connect", "--project", "<slug>"],
+      "dif-connect-cloud",
+      "Only for product events, flags or experiments, after the claim.",
     ],
   ];
   return {
@@ -88,7 +99,7 @@ export function agentReport({ pm, exit, init = null, failed }) {
     ...(failed && { failed, exit }),
     init,
     docs_url: DOCS_URL,
-    note: "Add --json to each command. Follow the named skill in .claude/skills/.",
+    note: "Add --json to each command. Follow the named skill in .claude/skills/. Do not ask the person to sign in before the first numbers. Never write claim_url or a dif_claim_ token to a file in the repo, a commit, a pull request or an issue.",
     next_steps: failed
       ? []
       : steps.map(([id, args, skill, why]) => ({ id, command: dif(args), skill, why })),

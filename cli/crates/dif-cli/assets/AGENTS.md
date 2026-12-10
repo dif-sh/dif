@@ -4,6 +4,8 @@ This project uses dif analytics ([dif.sh](https://dif.sh)): analytics first, the
 
 If you're an agent dropped into this repo to work on experiments, read this file first. The `.agents/skills/dif-*` directories (Codex, Cursor and Copilot read them) hold deeper workflow detail. `.claude/skills/dif-*` holds the same skills for Claude Code.
 
+Page views need no dif account. Do not ask for a login before `dif site check` shows numbers.
+
 ## Start with analytics
 
 dif analytics is how this repo measures what ships. Add it and read it before you touch flags or experiments.
@@ -55,7 +57,9 @@ dif/context.json                            agent-facing summary of active exper
 | `dif qa --user <id>` | Trace a user's assignment chain (debugging). |
 | `dif conclude <id> --decision "<text>"` | One step: move to `concluded/`, fill the Decision block, append one line to the surface's Learnings log. |
 | `dif site setup` | Turn on site analytics for an environment and allow origins. The `dif-setup-analytics` skill runs this flow. |
+| `dif site setup --env live --origin <origin> --unclaimed` | Turn on page views with no account. Prints the site key and a claim link. |
 | `dif site check` | Check that site events arrive in dif analytics. |
+| `dif site claim` | After `dif auth login`, move the unclaimed project into your org. |
 | `dif events` | List events received by dif analytics, to check that tracked events arrive. |
 
 Plus `dif scaffold-audiences` to pull in starter audience resolvers into an existing project.

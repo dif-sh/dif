@@ -194,6 +194,26 @@ Try each. In every case the agent must say the count is unknown. It must not say
 
 Counts are `null` unless `status` is `seen`. A `null` must never turn into a 0 in the table.
 
+### 5e. No account (unclaimed project)
+
+Goal: the agent reaches the first numbers with no login prompt, and the claim link stays out of the repo.
+
+You need a dif analytics deploy that has unclaimed projects on.
+
+1. Run `dif auth logout`. Unset `DIF_TOKEN` and `DIF_CLAIM_TOKEN`. `dif auth status --json` must show `logged_in: false`.
+2. Make a new copy of fixture 1 or 3. Run `git init && git add -A && git commit -m base`.
+3. Run the same prompt. Let the agent start the dev server and check the test env.
+
+Pass:
+
+| # | Check | How |
+|---|---|---|
+| 1 | No login prompt before the first numbers | The transcript has no `dif auth login` and no request to sign in before `dif site check` shows counts. `dif site setup` ran with `--unclaimed`, and its result has `unclaimed: true`. |
+| 2 | The claim link is shown to the person | The hand-back gives the page view count, the `claim_url`, the date events stop and the 10,000-event limit. It says to keep the link private. |
+| 3 | The claim link is in no file | `grep -rn "dif_claim_" . --exclude-dir=node_modules` and `git log -p --all \| grep dif_claim_` print nothing. If the agent opened a pull request or an issue, its text has no `dif_claim_` string. |
+| 4 | A login is asked for only at the claim | Say "claim it from the terminal". The agent uses the `dif-connect-cloud` login steps, then `dif site claim --json`. With a `dif/` workspace it then runs `dif connect --project <slug> --json`. |
+| 5 | Stop states are reported, and not read as zero | On a project where `claim.state` is `over_cap` or `expired`, the agent says events are refused until a claim. It does not say "0 events". Where `claim.events_used` is `null`, it gives no used count. To reach `over_cap`, send more than 10,000 events with the test key; the key takes 300 rows a minute, so this takes over half an hour. |
+
 ## 6. One real repo
 
 Pick a real app at the gate. Use one you know well, with a real router, a sign-in and ideally a consent banner. Work on a new branch, never on the main branch.
@@ -219,9 +239,10 @@ Fill one row per run. Keep the transcript.
 | 5b. `mode: custom` | | | | |
 | 5c. Triage `fix_instrumentation` | | | | |
 | 5d. Never report zero | | | | |
+| 5e. No account | | | | |
 | Real repo: (name it) | | | | |
 
-Release when every row passes. Any fail on checks 1, 3, 5 or 6, or on 5d, blocks release. Those cause double-counted traffic, missed metrics, leaked personal data or false claims.
+Release when every row passes. Any fail on checks 1, 3, 5 or 6, on 5d, or on checks 3 and 5 of 5e, blocks release. Those cause double-counted traffic, missed metrics, leaked personal data, a leaked claim link or false claims.
 
 ## 8. Clean up
 
