@@ -170,7 +170,7 @@ impl CloudEnv {
     }
 }
 
-fn load<T: for<'de> Deserialize<'de>>(path: &Path) -> Option<T> {
+pub(super) fn load<T: for<'de> Deserialize<'de>>(path: &Path) -> Option<T> {
     let text = std::fs::read_to_string(path).ok()?;
     serde_json::from_str(&text).ok()
 }
@@ -186,7 +186,7 @@ fn remove(path: Option<PathBuf>) -> std::io::Result<bool> {
 
 /// Write a temp file, then rename it.
 /// Readers thus never see half a token.
-fn write_private<T: Serialize>(path: &Path, value: &T) -> std::io::Result<()> {
+pub(super) fn write_private<T: Serialize>(path: &Path, value: &T) -> std::io::Result<()> {
     let dir = path.parent().expect("credential path has a parent");
     let mut builder = std::fs::DirBuilder::new();
     builder.recursive(true);

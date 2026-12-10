@@ -8,6 +8,8 @@ use std::sync::{Arc, Mutex};
 pub struct Request {
     pub method: String,
     pub path: String,
+    /// The `Authorization` header, empty when missing.
+    pub auth: String,
     pub body: String,
 }
 
@@ -36,6 +38,7 @@ impl FakeServer {
                 let method = parts.next().unwrap_or_default().to_string();
                 let path = parts.next().unwrap_or_default().to_string();
                 let mut len = 0usize;
+                let mut auth = String::new();
                 loop {
                     let mut h = String::new();
                     reader.read_line(&mut h).unwrap();
@@ -47,12 +50,16 @@ impl FakeServer {
                     if name.eq_ignore_ascii_case("content-length") {
                         len = value.trim().parse().unwrap_or(0);
                     }
+                    if name.eq_ignore_ascii_case("authorization") {
+                        auth = value.trim().to_string();
+                    }
                 }
                 let mut body = vec![0; len];
                 reader.read_exact(&mut body).unwrap();
                 let req = Request {
                     method,
                     path,
+                    auth,
                     body: String::from_utf8_lossy(&body).into_owned(),
                 };
                 let (status, resp) = handler(&req);

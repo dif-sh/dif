@@ -3,6 +3,37 @@
 This file starts at v0.13.0. For earlier versions, see the
 [GitHub releases](https://github.com/dif-sh/dif/releases).
 
+## Unreleased
+
+Site analytics can start with no dif account. All changes are additive under
+`cli-contract/1`; see section 10 of [docs/cli-contract.md](docs/cli-contract.md).
+The commands need a dif analytics server that has the `/v1/cli/unclaimed` routes.
+
+### Added
+
+- `dif site setup --unclaimed` with no login makes an unclaimed project and prints
+  its site key and a claim link. The project takes events for 7 days or 10,000
+  events, whichever comes first, and is deleted after 30 days unless someone claims
+  it. With a login the flag does nothing.
+- `dif site setup` and `dif site check` use the folder's unclaimed project, with or
+  without a login, unless `--project` is given. Their JSON adds `unclaimed`, `claim`
+  and `claim_url`; `dif site setup` also adds `created`. For an unclaimed project
+  `dashboard_url` is the claim link.
+- `dif site claim [--org <slug>] [--name <name>]` moves the folder's unclaimed
+  project into your org. It needs a login.
+- `DIF_CLAIM_TOKEN` gives the claim token for sandboxes that do not keep the config
+  dir. The CLI keeps the token in `$XDG_CONFIG_HOME/dif/unclaimed.json` (mode
+  `0600`), never in the repo.
+- `dif auth login` adds `"next": "dif site claim"`, and the `needs_selection` failure
+  of `dif connect` adds `unclaimed`, when the folder has an unclaimed project.
+- New error codes: `unclaimed_unavailable`, `claim_token_invalid`, `already_claimed`,
+  `no_unclaimed_project` and `org_not_eligible`.
+
+### Changed
+
+- With no login, `dif site setup` and `dif site check` still return `not_logged_in`.
+  The message now also names `--unclaimed`.
+
 ## v0.13.0
 
 The first release of dif analytics in the CLI. All changes are additive under
