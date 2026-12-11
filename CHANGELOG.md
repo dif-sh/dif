@@ -3,7 +3,7 @@
 This file starts at v0.13.0. For earlier versions, see the
 [GitHub releases](https://github.com/dif-sh/dif/releases).
 
-## Unreleased
+## v0.14.0
 
 Site analytics can start with no dif account. All changes are additive under
 `cli-contract/1`; see section 10 of [docs/cli-contract.md](docs/cli-contract.md).

@@ -1,6 +1,6 @@
 {
   "name": "create-dif",
-  "version": "0.13.0",
+  "version": "0.14.0",
   "description": "Add dif.sh to an existing app: `npm create dif@latest` installs @dif.sh/cli and runs `dif init`.",
   "license": "MIT",
   "type": "module",
