@@ -9,6 +9,7 @@ pub mod events;
 pub mod init;
 pub mod new;
 pub mod project;
+mod prompt;
 pub mod qa;
 pub mod results;
 pub mod scaffold_audiences;

@@ -1,9 +1,11 @@
 //! `dif site setup`, `dif site check` and `dif site claim`:
 //! site analytics via the cloud.
 
+use super::auth::login_now;
 use super::connect::{org_required, server_no_org};
 use super::init::project_name_in;
 use super::project::{check_slug, project_session};
+use super::prompt::{is_interactive, pick_with_hints};
 use super::CmdError;
 use crate::cloud::unclaimed::{self, is_claim_token, Claim, Entry, Store};
 use crate::cloud::{print_json, rejected, ApiError, Client, Clock, CloudEnv, Failure, RealClock};
@@ -101,8 +103,52 @@ pub struct ClaimArgs {
     pub name: Option<String>,
 }
 
+/// An answer to the start question.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Start {
+    Unclaimed,
+    Login,
+}
+
+/// The terminal side of the start question.
+trait Starter {
+    /// `None` when the person cancels.
+    fn ask(&self) -> Option<Start>;
+    fn login(&self, env: &CloudEnv) -> Result<(), Failure>;
+}
+
+struct Terminal;
+
+impl Starter for Terminal {
+    fn ask(&self) -> Option<Start> {
+        let rows = [
+            (
+                "Continue with no account, claim later",
+                "Takes events for 7 days or 10,000 events. Claim it to keep it.",
+            ),
+            ("Sign in or create an account now", "Opens your browser."),
+        ];
+        let answers = [Start::Unclaimed, Start::Login];
+        let question = "No dif account on this machine. How do you want to start?";
+        pick_with_hints(question, &rows).map(|i| answers[i])
+    }
+
+    fn login(&self, env: &CloudEnv) -> Result<(), Failure> {
+        let cred = login_now(env).map_err(|e| Failure::new("io_error", 1, e.to_string()))??;
+        let who = cred.user.as_ref().and_then(|u| u["email"].as_str());
+        eprintln!(
+            "{} logged in as {}",
+            style("✓").green().bold(),
+            who.unwrap_or("unknown user")
+        );
+        Ok(())
+    }
+}
+
 /// What a `dif site` verb reads besides its flags.
 struct Ctx<'a> {
+    /// `None` when the command cannot ask a question.
+    starter: Option<&'a dyn Starter>,
     env: &'a CloudEnv,
     store: &'a Store,
     /// The dif workspace root, when there is one.
@@ -124,6 +170,7 @@ pub fn run(args: Args, json: bool) -> Result<ExitCode, CmdError> {
     let store = Store::from_process(&env);
     let folder = unclaimed::folder_root(&cwd);
     let ctx = Ctx {
+        starter: is_interactive(json).then_some(&Terminal),
         env: &env,
         store: &store,
         workspace: root.as_deref(),
@@ -181,17 +228,85 @@ fn setup_or_check(verb: Verb, project: Option<&str>, ctx: &Ctx) -> Result<Value,
         } else if !logged_in {
             return match verb {
                 Verb::Setup(a) if a.unclaimed => create_unclaimed(a, ctx),
-                _ => Err(Failure::new(
-                    "not_logged_in",
-                    2,
-                    "run dif auth login, or start with no account: dif site setup --unclaimed",
-                )),
+                Verb::Setup(a) => start_with_no_login(a, ctx),
+                Verb::Check(_) => Err(not_logged_in()),
             };
         }
     }
     if wants_unclaimed {
         eprintln!("note: --unclaimed does nothing with a login; using the login");
     }
+    with_login(verb, project, ctx)
+}
+
+fn not_logged_in() -> Failure {
+    Failure::new(
+        "not_logged_in",
+        2,
+        "run dif auth login, or start with no account: dif site setup --unclaimed",
+    )
+}
+
+/// Ask how to start, then take that path.
+/// With no terminal, name the two commands.
+fn start_with_no_login(a: &SetupArgs, ctx: &Ctx) -> Result<Value, Failure> {
+    // An unclaimed project takes no rate limit.
+    let can_be_unclaimed = a.rate_limit.is_none();
+    let starter = ctx.starter.filter(|_| can_be_unclaimed);
+    match starter.and_then(|s| Some((s, s.ask()?))) {
+        Some((_, Start::Unclaimed)) => create_unclaimed(a, ctx).map_err(|mut f| {
+            if matches!(f.code, "unclaimed_unavailable" | "rate_limited") {
+                // The person chose no account, so no login starts here.
+                f.message.push_str("\nSign in to go on: dif auth login");
+            }
+            f
+        }),
+        Some((s, Start::Login)) => {
+            s.login(ctx.env)?;
+            with_login(Verb::Setup(a), None, ctx)
+        }
+        None => Err(not_logged_in().with("choices", start_choices(a, can_be_unclaimed))),
+    }
+}
+
+/// The commands that answer the start question.
+fn start_choices(a: &SetupArgs, can_be_unclaimed: bool) -> Value {
+    let mut choices = Vec::new();
+    if can_be_unclaimed {
+        let mut command = format!("dif site setup --env {}", a.env.as_str());
+        for origin in normalize_all(&a.origins).unwrap_or_default() {
+            command.push_str(" --origin ");
+            command.push_str(&shell_word(&origin));
+        }
+        if a.replace {
+            command.push_str(" --replace");
+        }
+        command.push_str(" --unclaimed");
+        choices.push(json!({
+            "id": "unclaimed",
+            "command": command,
+            "why": "Continue with no account. Claim the project later.",
+        }));
+    }
+    choices.push(json!({
+        "id": "login",
+        "command": "dif auth login",
+        "why": "Sign in or create an account now, then run the same command again.",
+    }));
+    Value::Array(choices)
+}
+
+/// `raw` as one word of a POSIX shell command.
+fn shell_word(raw: &str) -> String {
+    let plain = |c: char| c.is_ascii_alphanumeric() || matches!(c, ':' | '/' | '.' | '-' | '_');
+    if !raw.is_empty() && raw.chars().all(plain) {
+        return raw.to_string();
+    }
+    format!("'{}'", raw.replace('\'', r"'\''"))
+}
+
+/// Run the verb on the logged-in path.
+fn with_login(verb: Verb, project: Option<&str>, ctx: &Ctx) -> Result<Value, Failure> {
     let (client, session, slug) = project_session(ctx.workspace, project, ctx.env)?;
     let result = match verb {
         Verb::Setup(a) => setup(&client, &slug, a),
@@ -1058,6 +1173,7 @@ mod tests {
         assert!(out["pageviews_last_hour"].is_null());
     }
 
+    use crate::cloud::credentials::StoredCredential;
     use crate::cloud::unclaimed::tests::{entry, store_in, OTHER_TOKEN, TOKEN};
 
     const CLAIM_OPEN: &str = r#"{"state":"open","events_used":41,"events_limit":10000,"ingest_until":"2026-12-17T18:04:00Z","delete_after":"2027-01-09T18:04:00Z"}"#;
@@ -1070,6 +1186,33 @@ mod tests {
         store: Store,
         clock: FakeClock,
         workspace: bool,
+        starter: Option<FakeStarter>,
+    }
+
+    /// A terminal that gives one answer and counts its calls.
+    struct FakeStarter {
+        answer: Option<Start>,
+        cloud_url: String,
+        asked: Cell<usize>,
+        logins: Cell<usize>,
+    }
+
+    impl Starter for FakeStarter {
+        fn ask(&self) -> Option<Start> {
+            self.asked.set(self.asked.get() + 1);
+            self.answer
+        }
+        fn login(&self, env: &CloudEnv) -> Result<(), Failure> {
+            self.logins.set(self.logins.get() + 1);
+            env.save_credential(&StoredCredential {
+                token: "dif_cli_new".into(),
+                cloud_url: self.cloud_url.clone(),
+                user: None,
+                expires_at: None,
+            })
+            .unwrap();
+            Ok(())
+        }
     }
 
     impl World {
@@ -1087,7 +1230,27 @@ mod tests {
                 store,
                 clock: FakeClock::new(),
                 workspace: false,
+                starter: None,
             }
+        }
+
+        /// A terminal where the person gives `answer`.
+        fn on_terminal(mut self, answer: Option<Start>) -> Self {
+            self.starter = Some(FakeStarter {
+                answer,
+                cloud_url: self.store.cloud_url.clone(),
+                asked: Cell::new(0),
+                logins: Cell::new(0),
+            });
+            self
+        }
+
+        fn asked(&self) -> usize {
+            self.starter.as_ref().map_or(0, |s| s.asked.get())
+        }
+
+        fn logins(&self) -> usize {
+            self.starter.as_ref().map_or(0, |s| s.logins.get())
         }
 
         fn logged_in(mut self) -> Self {
@@ -1103,6 +1266,7 @@ mod tests {
 
         fn run(&self, cmd: &SiteCommand) -> Result<Value, Failure> {
             let ctx = Ctx {
+                starter: self.starter.as_ref().map(|s| s as &dyn Starter),
                 env: &self.env,
                 store: &self.store,
                 workspace: self.workspace.then(|| self.tmp.path()),
@@ -1195,6 +1359,230 @@ mod tests {
             assert!(f.message.contains("--unclaimed"), "{}", f.message);
         }
         assert!(server.paths().is_empty());
+    }
+
+    fn body_of(server: &FakeServer, i: usize) -> Value {
+        serde_json::from_str(&server.requests.lock().unwrap()[i].body).unwrap()
+    }
+
+    #[test]
+    fn the_question_is_asked_only_for_setup_with_no_login_entry_or_flag() {
+        let server = unclaimed_server();
+        let cancel = || World::new(&server).on_terminal(None);
+
+        let world = cancel();
+        let _ = world.run(&setup_cmd(false));
+        assert_eq!(world.asked(), 1);
+
+        let with_project = SiteCommand::Setup(SetupArgs {
+            project: Some("acme".into()),
+            ..setup_args(vec!["https://example.com".into()])
+        });
+        for (world, cmd) in [
+            (cancel(), setup_cmd(true)),
+            (cancel(), check_cmd()),
+            (cancel(), with_project),
+            (cancel().logged_in(), setup_cmd(false)),
+            (cancel().with_entry(TOKEN), setup_cmd(false)),
+        ] {
+            let _ = world.run(&cmd);
+            assert_eq!(world.asked(), 0, "{cmd:?}");
+        }
+    }
+
+    #[test]
+    fn the_no_account_answer_sends_the_request_of_the_flag() {
+        let server = unclaimed_server();
+        World::new(&server).run(&setup_cmd(true)).unwrap();
+        let world = World::new(&server).on_terminal(Some(Start::Unclaimed));
+
+        let out = world.run(&setup_cmd(false)).unwrap();
+
+        assert_eq!(server.paths(), ["/v1/cli/unclaimed", "/v1/cli/unclaimed"]);
+        // The folder name differs per world, so it is left out.
+        let body = |i| {
+            let mut b = body_of(&server, i);
+            b.as_object_mut().unwrap().remove("name");
+            b
+        };
+        assert_eq!(body(1), body(0));
+        assert_eq!(out["created"], true);
+        assert!(world.has_entry());
+        assert_eq!(world.logins(), 0);
+    }
+
+    #[test]
+    fn the_sign_in_answer_runs_the_login_then_the_logged_in_path() {
+        let server = FakeServer::start(|req| match req.path.as_str() {
+            "/v1/cli/projects" => (200, r#"{"projects":[{"slug":"shop"}]}"#.into()),
+            _ => (200, SITE.into()),
+        });
+        let mut world = World::new(&server).on_terminal(Some(Start::Login));
+        world.workspace = true;
+
+        let out = world.run(&setup_cmd(false)).unwrap();
+
+        assert_eq!(world.logins(), 1);
+        assert_eq!(
+            server.paths(),
+            ["/v1/cli/projects", "/v1/cli/projects/shop/site/setup"]
+        );
+        assert_eq!(
+            server.requests.lock().unwrap()[1].auth,
+            "Bearer dif_cli_new"
+        );
+        assert_eq!(
+            body_of(&server, 1),
+            json!({ "env": "live", "allowed_origins": ["https://example.com"], "replace": false })
+        );
+        assert_eq!(out["project"], "shop");
+        assert!(out.get("unclaimed").is_none());
+        assert!(!world.has_entry());
+    }
+
+    #[test]
+    fn the_sign_in_answer_keeps_the_login_when_no_project_is_picked() {
+        let server = FakeServer::start(|_| (200, r#"{"projects":[]}"#.into()));
+        let world = World::new(&server).on_terminal(Some(Start::Login));
+        let f = world.run(&setup_cmd(false)).unwrap_err();
+        assert_eq!(f.code, "needs_selection");
+        assert!(world.env.session().is_some());
+    }
+
+    #[test]
+    fn a_cancelled_question_is_not_logged_in_and_makes_nothing() {
+        let server = unclaimed_server();
+        let world = World::new(&server).on_terminal(None);
+        let f = world.run(&setup_cmd(false)).unwrap_err();
+        assert_eq!((f.code, f.exit), ("not_logged_in", 2));
+        assert!(f.message.contains("--unclaimed"), "{}", f.message);
+        assert_eq!((world.asked(), world.logins()), (1, 0));
+        assert!(server.paths().is_empty());
+        assert!(!world.has_entry());
+    }
+
+    #[test]
+    fn a_usage_error_comes_before_the_question() {
+        let server = unclaimed_server();
+        let world = World::new(&server).on_terminal(Some(Start::Unclaimed));
+        let bad_origin = SiteCommand::Setup(setup_args(vec!["example.com".into()]));
+        assert_eq!(usage(world.run(&bad_origin).unwrap_err()), ("usage", 2));
+        assert_eq!(world.asked(), 0);
+
+        // The no-account answer cannot take a rate limit.
+        let limited = SiteCommand::Setup(SetupArgs {
+            rate_limit: Some(60),
+            ..setup_args(vec!["https://example.com".into()])
+        });
+        let f = world.run(&limited).unwrap_err();
+        assert_eq!((f.code, f.exit), ("not_logged_in", 2));
+        let ids: Vec<&Value> = f.extra["choices"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|c| &c["id"])
+            .collect();
+        assert_eq!(ids, ["login"]);
+        assert_eq!(world.asked(), 0);
+        assert!(server.paths().is_empty());
+    }
+
+    #[test]
+    fn a_refused_no_account_answer_starts_no_login() {
+        for body in [
+            r#"{"error":"unclaimed_unavailable"}"#,
+            r#"{"error":"rate_limited","retry_after":60}"#,
+        ] {
+            let status = if body.contains("rate_limited") {
+                429
+            } else {
+                503
+            };
+            let server = fail_server(status, body);
+            let world = World::new(&server).on_terminal(Some(Start::Unclaimed));
+            let f = world.run(&setup_cmd(false)).unwrap_err();
+            assert_eq!(f.exit, 1, "{body}");
+            assert!(
+                f.message.ends_with("\nSign in to go on: dif auth login"),
+                "{}",
+                f.message
+            );
+            assert_eq!(world.logins(), 0);
+            assert_eq!(server.paths(), ["/v1/cli/unclaimed"]);
+            assert!(world.env.session().is_none());
+        }
+    }
+
+    #[test]
+    fn the_flag_keeps_its_own_message_when_the_server_refuses() {
+        let server = fail_server(503, r#"{"error":"unclaimed_unavailable"}"#);
+        let world = World::new(&server).on_terminal(Some(Start::Unclaimed));
+        let f = world.run(&setup_cmd(true)).unwrap_err();
+        assert!(!f.message.contains("Sign in to go on"), "{}", f.message);
+    }
+
+    #[test]
+    fn not_logged_in_lists_the_two_commands_with_the_flags_of_the_call() {
+        let server = unclaimed_server();
+        let cmd = SiteCommand::Setup(SetupArgs {
+            env: Env::Test,
+            replace: true,
+            ..setup_args(vec![
+                "http://Localhost:5173".into(),
+                "http://[::1]:5173".into(),
+            ])
+        });
+        let f = World::new(&server).run(&cmd).unwrap_err();
+        assert_eq!((f.code, f.exit), ("not_logged_in", 2));
+        assert_eq!(
+            f.to_json()["choices"],
+            json!([
+                {
+                    "id": "unclaimed",
+                    "command": "dif site setup --env test --origin http://localhost:5173 --origin 'http://[::1]:5173' --replace --unclaimed",
+                    "why": "Continue with no account. Claim the project later.",
+                },
+                {
+                    "id": "login",
+                    "command": "dif auth login",
+                    "why": "Sign in or create an account now, then run the same command again.",
+                },
+            ])
+        );
+        assert!(server.paths().is_empty());
+    }
+
+    #[test]
+    fn choices_are_absent_on_every_other_failure() {
+        let server = fail_server(503, r#"{"error":"unclaimed_unavailable"}"#);
+        let world = World::new(&server);
+        let bad_origin = SiteCommand::Setup(setup_args(vec!["example.com".into()]));
+        for cmd in [
+            check_cmd(),
+            setup_cmd(true),
+            bad_origin,
+            claim_cmd(None, None),
+        ] {
+            let f = world.run(&cmd).unwrap_err();
+            assert!(!f.extra.contains_key("choices"), "{}", f.code);
+        }
+        let f = world
+            .with_entry(TOKEN)
+            .run(&claim_cmd(None, None))
+            .unwrap_err();
+        assert_eq!(f.code, "not_logged_in");
+        assert!(!f.extra.contains_key("choices"));
+    }
+
+    #[test]
+    fn shell_word_quotes_what_a_shell_would_read() {
+        assert_eq!(
+            shell_word("https://example.com:8443"),
+            "https://example.com:8443"
+        );
+        assert_eq!(shell_word("http://[::1]"), "'http://[::1]'");
+        assert_eq!(shell_word("http://a;b"), "'http://a;b'");
+        assert_eq!(shell_word("http://a'b"), r"'http://a'\''b'");
     }
 
     #[test]

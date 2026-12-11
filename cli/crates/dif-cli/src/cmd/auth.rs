@@ -13,6 +13,9 @@ use std::io::IsTerminal;
 use std::process::ExitCode;
 use std::time::Duration;
 
+/// The default of `--timeout`.
+const LOGIN_WAIT: Duration = Duration::from_secs(600);
+
 /// `dif auth` flags.
 #[derive(ClapArgs, Debug)]
 pub struct Args {
@@ -39,7 +42,7 @@ pub struct LoginArgs {
     #[arg(long)]
     pub resume: bool,
     /// Stop waiting after this many seconds.
-    #[arg(long, default_value_t = 600)]
+    #[arg(long, default_value_t = LOGIN_WAIT.as_secs())]
     pub timeout: u64,
     /// Print the URL only. Do not open a browser.
     #[arg(long)]
@@ -108,10 +111,7 @@ fn login(args: &LoginArgs, env: &CloudEnv, json: bool) -> Outcome {
     }
 
     if !args.resume {
-        print_code(&pending);
-        if !args.no_browser && std::io::stderr().is_terminal() {
-            open_browser(&pending.verification_uri_complete);
-        }
+        show_login(&pending, args.no_browser);
     }
 
     let cred = match finish_login(env, &pending, Duration::from_secs(args.timeout))? {
@@ -137,6 +137,23 @@ fn login(args: &LoginArgs, env: &CloudEnv, json: bool) -> Outcome {
         }
     }
     Ok(Ok(()))
+}
+
+fn show_login(pending: &PendingLogin, no_browser: bool) {
+    print_code(pending);
+    if !no_browser && std::io::stderr().is_terminal() {
+        open_browser(&pending.verification_uri_complete);
+    }
+}
+
+/// The login of `dif auth login`, for a command that needs one.
+pub(crate) fn login_now(env: &CloudEnv) -> Result<Result<StoredCredential, Failure>, CmdError> {
+    let pending = match start_login(env)? {
+        Ok(p) => p,
+        Err(f) => return Ok(Err(f)),
+    };
+    show_login(&pending, false);
+    finish_login(env, &pending, LOGIN_WAIT)
 }
 
 /// A login never claims a project. It only names the command.
