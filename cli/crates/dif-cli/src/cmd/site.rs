@@ -247,6 +247,58 @@ fn not_logged_in() -> Failure {
     )
 }
 
+/// The most projects that the sign-in answer lists.
+const MAX_LISTED: usize = 10;
+
+/// Name the next step after a login in this run.
+fn after_login(mut f: Failure, ctx: &Ctx) -> Failure {
+    if f.code == "needs_selection" {
+        let slugs: Vec<&str> = f.extra["projects"]
+            .as_array()
+            .map(|p| p.iter().filter_map(|p| p["slug"].as_str()).collect())
+            .unwrap_or_default();
+        let mut lines: Vec<String> = slugs
+            .iter()
+            .take(MAX_LISTED)
+            .map(|s| format!("  --project {s}"))
+            .collect();
+        if slugs.len() > MAX_LISTED {
+            lines.push(format!("  and {} more", slugs.len() - MAX_LISTED));
+        }
+        if slugs.is_empty() {
+            // dif connect needs a workspace.
+            let make = match ctx.workspace {
+                Some(_) => "dif connect --create",
+                None => "dif init, then dif connect --create",
+            };
+            lines.push(format!("This account has no project. Make one: {make}"));
+            lines.push("Then run dif site setup again.".into());
+        }
+        for line in lines {
+            f.message.push('\n');
+            f.message.push_str(&line);
+        }
+    }
+    if ctx.env.session().is_some() {
+        f.message.push_str(
+            "\nYou are signed in and the login is saved. The next run does not ask again.",
+        );
+    }
+    f
+}
+
+/// The refusal of the no-account answer, with one next step.
+fn refused_no_account(mut f: Failure) -> Failure {
+    let why = match f.code {
+        "unclaimed_unavailable" => "projects with no account are not available right now",
+        "rate_limited" => "too many new projects from this address; retry later",
+        _ => return f,
+    };
+    // The person chose no account, so no login starts here.
+    f.message = format!("{why}\nSign in to go on: dif auth login");
+    f
+}
+
 /// Ask how to start, then take that path.
 /// With no terminal, name the two commands.
 fn start_with_no_login(a: &SetupArgs, ctx: &Ctx) -> Result<Value, Failure> {
@@ -254,18 +306,18 @@ fn start_with_no_login(a: &SetupArgs, ctx: &Ctx) -> Result<Value, Failure> {
     let can_be_unclaimed = a.rate_limit.is_none();
     let starter = ctx.starter.filter(|_| can_be_unclaimed);
     match starter.and_then(|s| Some((s, s.ask()?))) {
-        Some((_, Start::Unclaimed)) => create_unclaimed(a, ctx).map_err(|mut f| {
-            if matches!(f.code, "unclaimed_unavailable" | "rate_limited") {
-                // The person chose no account, so no login starts here.
-                f.message.push_str("\nSign in to go on: dif auth login");
-            }
-            f
-        }),
+        Some((_, Start::Unclaimed)) => create_unclaimed(a, ctx).map_err(refused_no_account),
         Some((s, Start::Login)) => {
             s.login(ctx.env)?;
-            with_login(Verb::Setup(a), None, ctx)
+            with_login(Verb::Setup(a), None, ctx).map_err(|f| after_login(f, ctx))
         }
-        None => Err(not_logged_in().with("choices", start_choices(a, can_be_unclaimed))),
+        None => {
+            let mut f = not_logged_in();
+            if !can_be_unclaimed {
+                f.message = "run dif auth login; --rate-limit needs an account".into();
+            }
+            Err(f.with("choices", start_choices(a, can_be_unclaimed)))
+        }
     }
 }
 
@@ -1192,6 +1244,7 @@ mod tests {
     /// A terminal that gives one answer and counts its calls.
     struct FakeStarter {
         answer: Option<Start>,
+        login_error: Option<&'static str>,
         cloud_url: String,
         asked: Cell<usize>,
         logins: Cell<usize>,
@@ -1204,6 +1257,9 @@ mod tests {
         }
         fn login(&self, env: &CloudEnv) -> Result<(), Failure> {
             self.logins.set(self.logins.get() + 1);
+            if let Some(code) = self.login_error {
+                return Err(Failure::new(code, 1, "the login stopped"));
+            }
             env.save_credential(&StoredCredential {
                 token: "dif_cli_new".into(),
                 cloud_url: self.cloud_url.clone(),
@@ -1238,6 +1294,7 @@ mod tests {
         fn on_terminal(mut self, answer: Option<Start>) -> Self {
             self.starter = Some(FakeStarter {
                 answer,
+                login_error: None,
                 cloud_url: self.store.cloud_url.clone(),
                 asked: Cell::new(0),
                 logins: Cell::new(0),
@@ -1440,13 +1497,83 @@ mod tests {
         assert!(!world.has_entry());
     }
 
+    const CHOOSE: &str = "choose a project: pass --project <slug>";
+    const SIGNED_IN: &str =
+        "You are signed in and the login is saved. The next run does not ask again.";
+
+    fn projects_server(slugs: &[&str]) -> FakeServer {
+        let projects: Vec<Value> = slugs.iter().map(|s| json!({ "slug": s })).collect();
+        let body = json!({ "projects": projects }).to_string();
+        FakeServer::start(move |_| (200, body.clone()))
+    }
+
     #[test]
-    fn the_sign_in_answer_keeps_the_login_when_no_project_is_picked() {
-        let server = FakeServer::start(|_| (200, r#"{"projects":[]}"#.into()));
+    fn the_sign_in_answer_lists_the_projects_when_none_is_picked() {
+        let server = projects_server(&["shop", "blog"]);
         let world = World::new(&server).on_terminal(Some(Start::Login));
         let f = world.run(&setup_cmd(false)).unwrap_err();
-        assert_eq!(f.code, "needs_selection");
+        assert_eq!((f.code, f.exit), ("needs_selection", 2));
+        assert_eq!(
+            f.message,
+            format!("{CHOOSE}\n  --project shop\n  --project blog\n{SIGNED_IN}")
+        );
+        assert_eq!(f.extra["projects"].as_array().unwrap().len(), 2);
         assert!(world.env.session().is_some());
+    }
+
+    #[test]
+    fn the_sign_in_answer_caps_a_long_project_list() {
+        let slugs: Vec<String> = (0..13).map(|i| format!("p{i}")).collect();
+        let slugs: Vec<&str> = slugs.iter().map(String::as_str).collect();
+        let server = projects_server(&slugs);
+        let world = World::new(&server).on_terminal(Some(Start::Login));
+        let f = world.run(&setup_cmd(false)).unwrap_err();
+        assert!(f.message.contains("\n  --project p9\n  and 3 more\n"));
+        assert!(!f.message.contains("p10"), "{}", f.message);
+    }
+
+    #[test]
+    fn the_sign_in_answer_names_the_create_command_when_there_is_no_project() {
+        for (workspace, make) in [
+            (true, "dif connect --create"),
+            (false, "dif init, then dif connect --create"),
+        ] {
+            let server = projects_server(&[]);
+            let mut world = World::new(&server).on_terminal(Some(Start::Login));
+            world.workspace = workspace;
+            let f = world.run(&setup_cmd(false)).unwrap_err();
+            assert_eq!((f.code, f.exit), ("needs_selection", 2));
+            assert_eq!(
+                f.message,
+                format!(
+                    "{CHOOSE}\nThis account has no project. Make one: {make}\n\
+                     Then run dif site setup again.\n{SIGNED_IN}"
+                )
+            );
+            assert!(world.env.session().is_some());
+        }
+    }
+
+    #[test]
+    fn a_login_from_before_keeps_the_short_message() {
+        let server = projects_server(&["shop", "blog"]);
+        let world = World::new(&server).on_terminal(None).logged_in();
+        let f = world.run(&setup_cmd(false)).unwrap_err();
+        assert_eq!(f.message, CHOOSE);
+    }
+
+    #[test]
+    fn a_failed_login_passes_its_error_and_makes_nothing() {
+        let server = unclaimed_server();
+        let mut world = World::new(&server).on_terminal(Some(Start::Login));
+        world.starter.as_mut().unwrap().login_error = Some("expired_token");
+        let f = world.run(&setup_cmd(false)).unwrap_err();
+        assert_eq!((f.code, f.exit), ("expired_token", 1));
+        assert_eq!(f.message, "the login stopped");
+        assert_eq!(world.logins(), 1);
+        assert!(server.paths().is_empty());
+        assert!(world.env.session().is_none());
+        assert!(!world.has_entry());
     }
 
     #[test]
@@ -1483,6 +1610,8 @@ mod tests {
             .map(|c| &c["id"])
             .collect();
         assert_eq!(ids, ["login"]);
+        assert!(!f.message.contains("--unclaimed"), "{}", f.message);
+        assert!(f.message.contains("dif auth login"), "{}", f.message);
         assert_eq!(world.asked(), 0);
         assert!(server.paths().is_empty());
     }
@@ -1507,6 +1636,7 @@ mod tests {
                 "{}",
                 f.message
             );
+            assert_eq!(f.message.matches("dif auth login").count(), 1, "{body}");
             assert_eq!(world.logins(), 0);
             assert_eq!(server.paths(), ["/v1/cli/unclaimed"]);
             assert!(world.env.session().is_none());
