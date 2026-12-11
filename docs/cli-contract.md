@@ -336,7 +336,7 @@ Scope: `site:manage`. The caller must be a project owner or admin.
 // request
 { "env": "live", "allowed_origins": ["https://example.com"], "rate_limit_per_min": 6000, "replace": false }
 // 200
-{ "env": "live", "prefix": "0123abcd", "key": "dif_pk_live_0123abcd_…", "allowed_origins": ["https://example.com"], "rate_limit_per_min": 6000, "enabled": true }
+{ "env": "live", "prefix": "0123abcd", "key": "dif_site_live_0123abcd_…", "allowed_origins": ["https://example.com"], "rate_limit_per_min": 6000, "enabled": true }
 ```
 `env` is `live` or `test` and is required. `allowed_origins` has 1 to 32 origins, each `scheme://host[:port]` with no path and no trailing slash. A test env accepts only localhost, 127.0.0.1, `[::1]`, `*.localhost` and `*.test`. `rate_limit_per_min` is optional (1 to 60000). `replace` is optional and defaults to `false`, which adds to the stored list. `key` is the full publishable key for `env`, or `null` only when the stored key text was not kept.
 
@@ -529,7 +529,7 @@ These are cloud verbs. `dif events` needs a login and a `dif/` workspace. `dif s
 ### `dif site setup --env <live|test> --origin <origin>… [--rate-limit <n>] [--replace] [--project <slug>] [--unclaimed]`
 `--origin` repeats, with at most 32 values. The CLI checks each origin before any request. Output is the route object plus `ok` and `project`. `key` is the full publishable key for `env`, or `null` for old keys whose text was not kept. In human mode the CLI prints it after the ✓ line. It never writes the key to a file.
 ```json
-{ "ok": true, "project": "acme", "env": "live", "prefix": "0123abcd", "key": "dif_pk_live_0123abcd_…", "allowed_origins": ["https://example.com"], "rate_limit_per_min": 6000, "enabled": true }
+{ "ok": true, "project": "acme", "env": "live", "prefix": "0123abcd", "key": "dif_site_live_0123abcd_…", "allowed_origins": ["https://example.com"], "rate_limit_per_min": 6000, "enabled": true }
 ```
 
 ### `dif site check --env <live|test> [--wait <seconds>] [--project <slug>]`
@@ -672,3 +672,4 @@ These tighten cases that v1 left open. None of them changes a name, a type or a 
 - 2026-12-04: the dif analytics additions of section 9 are additive under Change rule 1. `dif conclude` makes a network call only with the new `--results` flag (sections 1 and 9).
 - 2026-12-10: unclaimed projects (section 10), `--unclaimed`, `dif site claim`, `DIF_CLAIM_TOKEN`, the `/v1/cli/unclaimed` routes and their error codes are additive under Change rule 1. Without `--unclaimed`, a call with no login still returns `not_logged_in`.
 - 2026-12-11: on a terminal, outside JSON mode, `dif site setup` with no login and no `--unclaimed` asks how to start. Section 1 rules out prompts in JSON mode only. The `choices` field on its `not_logged_in` failure is additive under Change rule 1. With `--json` or off a terminal the call still returns `not_logged_in`, exit 2, and makes nothing (section 10).
+- 2026-12-11: the examples of `dif site setup` and its route show a `dif_site_` key, as the server has made them since 2026-11-25. A site key made before then starts `dif_pk_` and stays valid. A consumer must not branch on the head of `key` (sections 6 and 8).
