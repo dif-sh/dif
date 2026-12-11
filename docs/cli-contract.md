@@ -590,7 +590,25 @@ The six new Cloud error codes are `missing_scope`, `not_project_manager`, `site_
 
 `dif site setup --unclaimed` with no login makes an unclaimed project: no account, no org. It takes events for 7 days or 10,000 events, whichever comes first, and is deleted after 30 days unless someone claims it. The CLI keeps its claim token in `$XDG_CONFIG_HOME/dif/unclaimed.json` (mode `0600`, format internal), per cloud URL and folder. The folder is the dif workspace root, else the git top level, else the current folder.
 
-While an entry matches the folder, `dif site setup` and `dif site check` use it, with or without a login, unless `--project` is given. With a login and no entry, `--unclaimed` does nothing. With no login and no entry, `dif site setup` without `--unclaimed` returns `not_logged_in`.
+While an entry matches the folder, `dif site setup` and `dif site check` use it, with or without a login, unless `--project` is given. With a login and no entry, `--unclaimed` does nothing.
+
+On a terminal, outside JSON mode, `dif site setup` with no login and no `--unclaimed` asks whether to continue with no account or to sign in. In JSON mode and off a terminal it asks nothing and returns `not_logged_in`, with `choices`: the two commands that answer the question.
+
+```json
+{
+  "ok": false,
+  "error": "not_logged_in",
+  "message": "run dif auth login, or start with no account: dif site setup --unclaimed",
+  "choices": [
+    { "id": "unclaimed", "command": "dif site setup --env live --origin https://example.com --unclaimed", "why": "Continue with no account. Claim the project later." },
+    { "id": "login", "command": "dif auth login", "why": "Sign in or create an account now, then run the same command again." }
+  ]
+}
+```
+
+"On a terminal" means that stdin and stderr are terminals. The question is written to stderr. The first answer does what `--unclaimed` does. The second answer runs the login of `dif auth login`, then the logged-in path with the same flags. A cancelled question returns `not_logged_in` and makes nothing.
+
+`choices` is present only on this failure of `dif site setup`. Each `command` repeats the flags of the failed call. With `--rate-limit` nothing is asked and only the `login` entry is present: an unclaimed project takes no rate limit. `dif site check` and `dif site claim` never ask.
 
 Their JSON adds `unclaimed: true`, `claim` and `claim_url`; `dif site setup` also adds `created`. `created` is `false` when the entry was there before. For an unclaimed project `dashboard_url` equals `claim_url`. With `DIF_CLAIM_TOKEN` and no stored entry, `project` is `null`. `claim_url` is a secret until the claim: show it to the person, and never write it to a file in the repo, a commit, a pull request or an issue.
 
@@ -653,3 +671,4 @@ These tighten cases that v1 left open. None of them changes a name, a type or a 
 - 2026-12-04: `dif site check` adds `dashboard_url`. It is additive under Change rule 1 (section 8).
 - 2026-12-04: the dif analytics additions of section 9 are additive under Change rule 1. `dif conclude` makes a network call only with the new `--results` flag (sections 1 and 9).
 - 2026-12-10: unclaimed projects (section 10), `--unclaimed`, `dif site claim`, `DIF_CLAIM_TOKEN`, the `/v1/cli/unclaimed` routes and their error codes are additive under Change rule 1. Without `--unclaimed`, a call with no login still returns `not_logged_in`.
+- 2026-12-11: on a terminal, outside JSON mode, `dif site setup` with no login and no `--unclaimed` asks how to start. Section 1 rules out prompts in JSON mode only. The `choices` field on its `not_logged_in` failure is additive under Change rule 1. With `--json` or off a terminal the call still returns `not_logged_in`, exit 2, and makes nothing (section 10).
