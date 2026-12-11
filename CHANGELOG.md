@@ -26,6 +26,12 @@ The commands need a dif analytics server that has the `/v1/cli/unclaimed` routes
   `0600`), never in the repo.
 - `dif auth login` adds `"next": "dif site claim"`, and the `needs_selection` failure
   of `dif connect` adds `unclaimed`, when the folder has an unclaimed project.
+- On a terminal, outside JSON mode, `dif site setup` with no login and no
+  `--unclaimed` asks how to start: continue with no account, or sign in now. The
+  first answer does what `--unclaimed` does. The second answer runs the login of
+  `dif auth login`, then the setup. In JSON mode and off a terminal nothing is
+  asked: the `not_logged_in` failure keeps its code and exit status, and adds
+  `choices`, the commands that answer the question.
 - New error codes: `unclaimed_unavailable`, `claim_token_invalid`, `already_claimed`,
   `no_unclaimed_project` and `org_not_eligible`.
 
